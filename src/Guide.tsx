@@ -28,7 +28,7 @@ export default function Guide() {
         </ul>
         <h3>3. Explore</h3>
         <ul>
-          <li>Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move.</li>
+          <li>Drag to move across the city, scroll or pinch to zoom, right-drag or two fingers to turn.</li>
           <li>Point at a building to see its name.</li>
           <li>Click a building, or search for a file, to see its details and open it on GitHub.</li>
           <li>You can also open a folder from your PC. It stays in your browser unless you allow AI for it.</li>

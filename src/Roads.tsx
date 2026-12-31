@@ -1,3 +1,4 @@
+import { Line } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { Building } from './layout.ts';
@@ -23,21 +24,30 @@ function Arc({ from, to, color }: { from: Building; to: Building; color: string 
 export const OUT_COLOR = '#ffd23f';
 export const IN_COLOR = '#ff3d81';
 
-/** Arcs for the selected file, plus optional faint lines on the ground for every import. */
-export default function Roads({ roads, selected, showAll, route }: { roads: Road[]; selected: Building | null; showAll: boolean; route: Building[] | null }) {
-  const ground = useMemo(() => {
-    const points = roads.flatMap(([a, b]) => [a.x, 0.2, a.z, b.x, 0.2, b.z]);
-    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-  }, [roads]);
-  useEffect(() => () => ground.dispose(), [ground]);
+const STEPS = 16;
 
+/** Every import as a low arc from roof to roof, so buildings and districts do not hide it. */
+function AllRoads({ roads }: { roads: Road[] }) {
+  const points = useMemo(
+    () => roads.flatMap(([from, to]) => {
+      const a = new THREE.Vector3(from.x, from.h + 0.3, from.z);
+      const b = new THREE.Vector3(to.x, to.h + 0.3, to.z);
+      const middle = a.clone().lerp(b, 0.5);
+      middle.y = Math.max(a.y, b.y) + 1 + a.distanceTo(b) * 0.15;
+      const curve = new THREE.QuadraticBezierCurve3(a, middle, b).getPoints(STEPS);
+      // Line segments come in pairs of ends.
+      return curve.slice(1).flatMap((point, i) => [curve[i], point]);
+    }),
+    [roads],
+  );
+  return <Line points={points} segments color="#5ff2ff" lineWidth={1.6} transparent opacity={0.75} raycast={() => null} />;
+}
+
+/** Arcs for the selected file, plus optional thinner ones for every import. */
+export default function Roads({ roads, selected, showAll, route }: { roads: Road[]; selected: Building | null; showAll: boolean; route: Building[] | null }) {
   return (
     <>
-      {showAll && (
-        <lineSegments geometry={ground} raycast={() => null}>
-          <lineBasicMaterial color="#27d3e0" transparent opacity={0.45} />
-        </lineSegments>
-      )}
+      {showAll && roads.length > 0 && <AllRoads roads={roads} />}
       {route?.slice(1).map((to, i) => <Arc key={to.path} from={route[i]} to={to} color="#ffffff" />)}
       {!route &&
         selected &&

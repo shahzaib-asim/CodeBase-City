@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { FLY_SECONDS, onTwos, POP_SECONDS, popScale, reducedMotion, RISE_SECONDS, riseScale } from './anim.ts';
 import Effects from './Effects.tsx';
 import Roads, { type Road } from './Roads.tsx';
+import Surroundings from './Surroundings.tsx';
 import type { Building, District, layoutCity } from './layout.ts';
 
 /** One floor of windows, drawn in code. */
@@ -92,6 +93,9 @@ function Buildings({ city, selected, onSelect }: Props) {
   const roofs = useRef<THREE.InstancedMesh>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const invalidate = useThree((s) => s.invalidate);
+  const canvas = useThree((s) => s.gl.domElement);
+  // A pointing cursor over a building; the move cursor everywhere else.
+  useEffect(() => { canvas.style.cursor = hovered === null ? '' : 'var(--cursor-point)'; }, [canvas, hovered]);
   const map = useMemo(windowTexture, []);
   useEffect(() => () => map.dispose(), [map]);
   const rise = useRef(0);
@@ -288,7 +292,7 @@ export default function City(props: Props) {
   const far = size * 2 + 30;
   return (
     <Canvas flat frameloop="demand" camera={{ fov: 45, far: far * 10 }}>
-      <color attach="background" args={['#2a1b5c']} />
+      <color attach="background" args={['#1a0f3d']} />
       <hemisphereLight args={['#8fe9ff', '#3a1050', 1.6]} />
       <directionalLight position={[10, 20, 8]} intensity={1.6} color="#ffd0e4" />
       {districts.map((d, i) => (
@@ -300,10 +304,17 @@ export default function City(props: Props) {
       {districts.filter((d) => d.depth === 1).slice(0, 20).map((d, i) => (
         <Label key={d.name + i} text={d.name} position={[d.x, 0.9, d.z + d.d / 2]} background="#ffd23f" />
       ))}
+      <Surroundings width={districts[0].w} depth={districts[0].d} />
       <Trees districts={districts} />
       <Buildings {...props} />
       <Roads roads={props.roads} selected={props.selected} showAll={props.showRoads} route={props.route} />
-      <OrbitControls makeDefault maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={far * 4} />
+      <OrbitControls
+        makeDefault
+        // Dragging slides across the city; the right button turns it.
+        screenSpacePanning={false}
+        mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }}
+        touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }}
+        maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={far * 4} />
       <Frame size={size} />
       <Focus selected={props.selected} />
       <Effects strong={props.route !== null} />
