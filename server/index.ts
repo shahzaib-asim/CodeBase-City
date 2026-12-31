@@ -9,8 +9,19 @@ const app = express();
 const cache = new Map<string, { at: number; repo: Repo }>();
 const TTL = 10 * 60_000;
 // Reading a repo takes memory and time, so only a few at once.
-const MAX_LOADING = 3;
+const MAX_LOADING = 2;
 let loading = 0;
+
+// A host puts one proxy in front of the app.
+if (process.env.RENDER) app.set('trust proxy', 1);
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  // Stops other sites framing the app, and the browser guessing file types.
+  res.set({ 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'strict-origin-when-cross-origin' });
+  next();
+});
+// Lets the host check the app is up without waking the database.
+app.get('/api/health', (_req, res) => void res.json({ ok: true }));
 
 app.use('/api/ai', ai);
 

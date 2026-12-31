@@ -1,0 +1,21 @@
+# Settings for hosting on Render. Values marked "sync: false" are typed into Render's site, never stored here.
+services:
+  - type: web
+    name: codebase-city
+    runtime: node
+    plan: free
+    # The build tools are needed both to build and to start.
+    buildCommand: npm ci --include=dev && npm run build && npm run db:migrate
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GITHUB_CLIENT_ID
+        sync: false
+      - key: GITHUB_CLIENT_SECRET
+        sync: false

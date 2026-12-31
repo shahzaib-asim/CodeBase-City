@@ -10,6 +10,7 @@ import FileDetails from './FileDetails.tsx';
 import FileTree from './FileTree.tsx';
 import type { Road } from './Roads.tsx';
 import Resizer, { usePanelWidth } from './Resizer.tsx';
+import Privacy from './Privacy.tsx';
 import Settings from './Settings.tsx';
 import Skyline from './Skyline.tsx';
 import { shareSearch } from './share.ts';
@@ -170,6 +171,7 @@ export default function App() {
           </div>
           <button className="sample" disabled={busy} onClick={() => load(SAMPLE)}>Explore a sample city →</button>
           <AccountCard account={account} onOpen={load} />
+          <Privacy />
           {new URLSearchParams(location.search).get('signin') === 'failed' && <p className="error">Sign-in did not work. Please try again.</p>}
         </div>
       </main>

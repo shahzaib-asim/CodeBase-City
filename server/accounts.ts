@@ -15,7 +15,7 @@ export function readCookie(header: string | undefined, name: string): string | u
 
 export const fingerprint = (token: string) => createHash('sha256').update(token).digest('hex');
 
-const appUrl = () => (process.env.APP_URL || 'http://localhost:5173').replace(/\/$/, '');
+const appUrl = () => (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173').replace(/\/$/, '');
 const configured = () => Boolean(process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET && process.env.DATABASE_URL);
 // HttpOnly: page scripts cannot read it. SameSite=Lax: other sites cannot post with it.
 const cookie = () => ({ httpOnly: true, sameSite: 'lax' as const, secure: appUrl().startsWith('https:'), path: '/' });

@@ -2,6 +2,9 @@
   "name": "codebase-city",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "concurrently -k \"tsx watch --env-file-if-exists=.env server/index.ts\" \"vite\"",
     "build": "tsc --noEmit && vite build",

@@ -4,7 +4,7 @@ Turn a code project into a comic-style 3D city you can walk through, and ask an 
 
 ![A project shown as a city, with one file's details open](docs/city.jpg)
 
-<!-- Add here once you have them: the live link, and the demo video. -->
+<!-- Add the live link here once the app is online. -->
 
 ## What it does
 
@@ -70,7 +70,7 @@ Open the address Vite prints (usually http://localhost:5173).
 | `DATABASE_URL`, `DIRECT_URL` | AI and accounts (PostgreSQL with pgvector) |
 | `GEMINI_API_KEY` | AI |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Sign in with GitHub |
-| `APP_URL` | The site's address when it is not `http://localhost:5173` |
+| `APP_URL` | The site's address when it is not `http://localhost:5173` (Render's address is picked up by itself) |
 
 Run `npm run db:migrate` once to create the tables. For sign-in, register an OAuth app under GitHub → Settings → Developer settings, with the callback URL `http://localhost:5173/api/auth/callback`.
 
@@ -81,6 +81,13 @@ Run `npm run db:migrate` once to create the tables. For sign-in, register an OAu
 | `npm start` | Serve the API and the built site on `PORT` (default 3001) |
 
 GitHub runs the tests and the build on every push ([checks](.github/workflows/ci.yml)).
+
+## Put it online (Render)
+
+1. Push this repository to GitHub.
+2. In Render, choose **New → Blueprint** and pick the repository. It reads [render.yaml](render.yaml).
+3. Type the values from your `.env` into Render when asked.
+4. In your GitHub OAuth app, add `https://<your-address>/api/auth/callback` as a redirect URI.
 
 ## Privacy and security
 
