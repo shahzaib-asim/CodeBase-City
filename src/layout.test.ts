@@ -15,5 +15,5 @@ test('every file gets one building and none overlap', () => {
 
 test('height grows with lines and is capped', () => {
   assert.ok(heightFor(100) > heightFor(10));
-  assert.equal(heightFor(1e6), 20);
+  assert.equal(heightFor(1e6), 11);
 });

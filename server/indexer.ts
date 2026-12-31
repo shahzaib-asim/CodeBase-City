@@ -3,11 +3,14 @@ import { chunkFile, pickFiles } from './chunks.ts';
 import type { createDb } from './db.ts';
 import { embed, summarise } from './gemini.ts';
 import { loadSource, parseRepo } from './repo.ts';
+import { LOCAL_KEY } from '../shared/files.ts';
 
 type Db = ReturnType<typeof createDb>;
 const BATCH = 10;
 
 export const projectKey = (input: string) => {
+  const local = LOCAL_KEY.exec(input);
+  if (local) return { owner: '~local', name: local[1] };
   const { owner, name } = parseRepo(input);
   return { owner: owner.toLowerCase(), name: name.toLowerCase() };
 };
@@ -56,6 +59,13 @@ export async function indexRepo(db: Db, input: string, progress: (done: number, 
     done += batch.length;
     progress(done, picked.length);
   }
+}
+
+/** Removes everything saved about a project. Explanations are stored by name, so they go too. */
+export async function forget(db: Db, input: string) {
+  const { owner, name } = projectKey(input);
+  await db.project.deleteMany({ where: { owner, name } });
+  await db.explanation.deleteMany({ where: { key: { startsWith: `${owner}/${name}/` } } });
 }
 
 export async function summaries(db: Db, input: string): Promise<Record<string, string>> {

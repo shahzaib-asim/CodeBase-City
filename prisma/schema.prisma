@@ -57,3 +57,10 @@ model Tour {
 
   @@index([projectId])
 }
+
+/// A saved walk-through of one file. The key is a fingerprint of the file and its connections.
+model Explanation {
+  key       String   @id
+  data      Json
+  createdAt DateTime @default(now())
+}

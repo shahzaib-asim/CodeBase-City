@@ -1,7 +1,9 @@
 import express, { type Response } from 'express';
 import { createDb } from './db.ts';
-import { indexRepo, projectKey, search, summaries } from './indexer.ts';
-import { RepoError } from './repo.ts';
+import { explain } from './explain.ts';
+import { forget, indexRepo, projectKey, search, summaries } from './indexer.ts';
+import { LOCAL_KEY } from '../shared/files.ts';
+import { forgetFolder, loadSource, RepoError, saveFolder } from './repo.ts';
 import { ask } from './tour.ts';
 
 let db: ReturnType<typeof createDb> | undefined;
@@ -23,6 +25,8 @@ function allowance(limit: number) {
 const countIndex = allowance(10);
 const countSearch = allowance(200);
 const countAsk = allowance(50);
+const countExplain = allowance(100);
+const countFolder = allowance(30);
 let indexing = false;
 
 const fail = (res: Response, error: unknown) => {
@@ -33,7 +37,31 @@ const fail = (res: Response, error: unknown) => {
 };
 
 export const ai = express.Router();
-ai.use(express.json({ limit: '2kb' }));
+// Folders are much bigger than other requests, so only this route accepts a large body.
+ai.post('/local', express.json({ limit: '12mb' }), (req, res) => {
+  try {
+    countFolder();
+    saveFolder(String(req.body?.url ?? ''), String(req.body?.name ?? '').slice(0, 100), req.body?.files);
+    res.json({});
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+ai.use(express.json({ limit: '4kb' }));
+
+ai.delete('/local', async (req, res) => {
+  try {
+    const url = String(req.body?.url ?? '');
+    if (!LOCAL_KEY.test(url)) throw new RepoError('Only your own folders can be deleted.', 403);
+    if (indexing) throw new RepoError('The AI is still reading. Try again shortly.', 429);
+    forgetFolder(url);
+    await forget(database(), url);
+    res.json({});
+  } catch (error) {
+    fail(res, error);
+  }
+});
 
 ai.get('/summaries', async (req, res) => {
   try {
@@ -49,6 +77,8 @@ ai.post('/index', async (req, res) => {
     const url = String(req.body?.url ?? '');
     projectKey(url);
     const client = database();
+    // Said before streaming starts, so the browser can send the folder again.
+    if (LOCAL_KEY.test(url)) await loadSource(url);
     if (indexing) throw new RepoError('The AI is already reading a project. Try again shortly.', 429);
     countIndex();
     indexing = true;
@@ -69,6 +99,14 @@ ai.post('/ask', async (req, res) => {
     const question = String(req.body?.question ?? '').trim().slice(0, 300);
     if (!question) throw new RepoError('Type a question first.');
     res.json(await ask(database(), String(req.body?.url ?? ''), question, countAsk));
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+ai.post('/explain', async (req, res) => {
+  try {
+    res.json(await explain(database(), String(req.body?.url ?? ''), String(req.body?.path ?? ''), countExplain));
   } catch (error) {
     fail(res, error);
   }

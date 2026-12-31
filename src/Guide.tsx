@@ -31,8 +31,10 @@ export default function Guide() {
           <li>Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move.</li>
           <li>Point at a building to see its name.</li>
           <li>Click a building, or search for a file, to see its details and open it on GitHub.</li>
-          <li>Use “Copy link to this view” to share a city or a file.</li>
-          <li>“Teach the AI this project”, then ask something like “where does login happen?”. Ask gives an answer and a camera tour; Find lists files.</li>
+          <li>You can also open a folder from your PC. It stays in your browser unless you allow AI for it.</li>
+          <li>Click a building and press “Explain this file” for a plain-English walk through its code.</li>
+          <li>Use “Copy link” to share a city or a file.</li>
+          <li>Open the “Ask AI” tab, teach the AI the project once, then ask something like “where does login happen?”. “Ask &amp; tour” answers and shows you around; “Find files” lists matching files.</li>
         </ul>
         <form method="dialog">
           <button>Got it</button>

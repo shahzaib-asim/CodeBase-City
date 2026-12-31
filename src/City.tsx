@@ -15,11 +15,11 @@ function windowTexture() {
   const g = canvas.getContext('2d')!;
   g.fillStyle = '#ffffff';
   g.fillRect(0, 0, 64, 64);
-  [8, 28, 48].forEach((x, i) => {
-    g.fillStyle = '#0d0820';
-    g.fillRect(x - 2, 14, 14, 36);
-    g.fillStyle = i === 1 ? '#fff3b0' : '#3b2d6b';
-    g.fillRect(x, 16, 10, 32);
+  g.fillStyle = '#d9d4ee';
+  g.fillRect(0, 58, 64, 6); // a ledge between floors
+  [10, 37].forEach((x, i) => {
+    g.fillStyle = i ? '#fff0b8' : '#5a4a94';
+    g.fillRect(x, 18, 17, 28);
   });
   const texture = new THREE.CanvasTexture(canvas);
   texture.wrapT = THREE.RepeatWrapping;
@@ -69,6 +69,10 @@ function Label({ text, position, background = '#fff' }: { text: string; position
   );
 }
 
+const TONES = ['#3f6fb5', '#8a55b8', '#2f8f88', '#b05a7e', '#b07a3c', '#4f8a4f'];
+const districtColor = (d: District) =>
+  d.depth === 0 ? '#1d1442' : `#${new THREE.Color(TONES[d.tone % TONES.length]).multiplyScalar(0.55 + Math.min(d.depth, 4) * 0.2).getHexString()}`;
+
 const temp = new THREE.Object3D();
 const color = new THREE.Color();
 
@@ -85,6 +89,7 @@ interface Props {
 function Buildings({ city, selected, onSelect }: Props) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const ink = useRef<THREE.InstancedMesh>(null);
+  const roofs = useRef<THREE.InstancedMesh>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const invalidate = useThree((s) => s.invalidate);
   const map = useMemo(windowTexture, []);
@@ -103,7 +108,11 @@ function Buildings({ city, selected, onSelect }: Props) {
       const up = Math.max(0.001, riseScale(elapsed, Math.hypot(b.x, b.z) * spread * 1.6));
       const p = b === pop.current.building ? popScale(popped) : 1;
       const h = b.h * up * p;
-      const w = 1.1 * (2 - p);
+      const w = 1.15 * (2 - p);
+      temp.position.set(b.x, h + 0.09, b.z);
+      temp.scale.set(w + 0.14, up < 0.05 ? 0.001 : 0.18, w + 0.14);
+      temp.updateMatrix();
+      roofs.current!.setMatrixAt(i, temp.matrix);
       for (const [ref, edge] of [[mesh, 0], [ink, 0.12]] as const) {
         temp.position.set(b.x, h / 2, b.z);
         temp.scale.set(w + edge, h + edge, w + edge);
@@ -111,7 +120,7 @@ function Buildings({ city, selected, onSelect }: Props) {
         ref.current!.setMatrixAt(i, temp.matrix);
       }
     });
-    mesh.current!.instanceMatrix.needsUpdate = ink.current!.instanceMatrix.needsUpdate = true;
+    mesh.current!.instanceMatrix.needsUpdate = ink.current!.instanceMatrix.needsUpdate = roofs.current!.instanceMatrix.needsUpdate = true;
     return elapsed < 1.2 + RISE_SECONDS || popped < POP_SECONDS;
   }, [city]);
 
@@ -122,6 +131,7 @@ function Buildings({ city, selected, onSelect }: Props) {
     draw();
     mesh.current!.computeBoundingSphere();
     ink.current!.computeBoundingSphere();
+    roofs.current!.computeBoundingSphere();
     rise.current = performance.now();
     moving.current = true;
     draw();
@@ -144,8 +154,9 @@ function Buildings({ city, selected, onSelect }: Props) {
     const m = mesh.current!;
     city.buildings.forEach((b, i) => {
       m.setColorAt(i, color.set(b === selected ? '#ffd23f' : i === hovered ? '#ffffff' : b.color));
+      roofs.current!.setColorAt(i, color.multiplyScalar(0.55));
     });
-    m.instanceColor!.needsUpdate = true;
+    m.instanceColor!.needsUpdate = roofs.current!.instanceColor!.needsUpdate = true;
     invalidate();
   }, [city, selected, hovered, invalidate]);
 
@@ -156,6 +167,10 @@ function Buildings({ city, selected, onSelect }: Props) {
       <instancedMesh ref={ink} args={[undefined, undefined, city.buildings.length]} raycast={() => null}>
         <boxGeometry />
         <meshBasicMaterial color="#0d0820" side={THREE.BackSide} />
+      </instancedMesh>
+      <instancedMesh ref={roofs} args={[undefined, undefined, city.buildings.length]} raycast={() => null}>
+        <boxGeometry />
+        <meshToonMaterial />
       </instancedMesh>
       <instancedMesh
         ref={mesh}
@@ -182,8 +197,10 @@ function Trees({ districts }: { districts: District[] }) {
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
   const spots = useMemo(
-    () => districts.slice(0, 250).flatMap((d) =>
-      [[-1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [d.x + sx * (d.w / 2 - 0.25), d.z + sz * (d.d / 2 - 0.25)])),
+    () => districts.filter((d) => d.depth === 1).flatMap((d) => {
+      const count = Math.max(2, Math.floor(d.w / 2.4));
+      return Array.from({ length: count }, (_, i) => [d.x - d.w / 2 + ((i + 0.5) * d.w) / count, d.z + d.d / 2 - 0.3]);
+    }),
     [districts],
   );
   useLayoutEffect(() => {
@@ -246,30 +263,48 @@ function Focus({ selected }: { selected: Building | null }) {
   return null;
 }
 
+/** Starts each city with the whole of it in view, whatever the shape of the window. */
+function Frame({ size }: { size: number }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const controls = useThree((s) => s.controls) as unknown as OrbitControlsImpl | null;
+  const viewport = useThree((s) => s.size);
+  const invalidate = useThree((s) => s.invalidate);
+  const framed = useRef(0);
+  useEffect(() => {
+    if (!controls || framed.current === size) return;
+    framed.current = size;
+    // The narrower of the two view angles decides how far back to stand.
+    const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * Math.min(1, viewport.width / viewport.height));
+    camera.position.set(0.3, 0.72, 0.72).setLength((size * 0.55) / Math.sin(half));
+    controls.target.set(0, 0, 0);
+    controls.update();
+    invalidate();
+  }, [size, camera, controls, viewport, invalidate]);
+  return null;
+}
+
 export default function City(props: Props) {
   const { districts, size } = props.city;
-  // Stand further back on narrow screens so the whole city fits.
-  const panel = window.innerWidth > 640 ? 284 : 0;
-  const aspect = (window.innerWidth - panel) / window.innerHeight;
-  const far = (size + 14) * Math.max(1, 1.2 / aspect);
+  const far = size * 2 + 30;
   return (
-    <Canvas flat frameloop="demand" camera={{ position: [far * 0.6, far * 0.55, far * 0.6], fov: 45, far: far * 10 }}>
+    <Canvas flat frameloop="demand" camera={{ fov: 45, far: far * 10 }}>
       <color attach="background" args={['#2a1b5c']} />
       <hemisphereLight args={['#8fe9ff', '#3a1050', 1.6]} />
       <directionalLight position={[10, 20, 8]} intensity={1.6} color="#ffd0e4" />
       {districts.map((d, i) => (
-        <mesh key={i} position={[d.x, -0.15 + d.depth * 0.03, d.z]}>
+        <mesh key={i} position={[d.x, -0.2 + d.depth * 0.12, d.z]}>
           <boxGeometry args={[d.w, 0.3, d.d]} />
-          <meshToonMaterial color={d.depth === 0 ? '#1b1240' : d.depth % 2 ? '#4a3a8a' : '#6a4aa0'} />
+          <meshToonMaterial color={districtColor(d)} />
         </mesh>
       ))}
       {districts.filter((d) => d.depth === 1).slice(0, 20).map((d, i) => (
-        <Label key={d.name + i} text={d.name} position={[d.x, 0.6, d.z + d.d / 2]} background="#ffd23f" />
+        <Label key={d.name + i} text={d.name} position={[d.x, 0.9, d.z + d.d / 2]} background="#ffd23f" />
       ))}
       <Trees districts={districts} />
       <Buildings {...props} />
       <Roads roads={props.roads} selected={props.selected} showAll={props.showRoads} route={props.route} />
-      <OrbitControls makeDefault maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={far * 3} />
+      <OrbitControls makeDefault maxPolarAngle={Math.PI / 2.15} minDistance={4} maxDistance={far * 4} />
+      <Frame size={size} />
       <Focus selected={props.selected} />
       <Effects strong={props.route !== null} />
     </Canvas>

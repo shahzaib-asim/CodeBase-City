@@ -1,29 +1,94 @@
 import type { RepoFile } from '../shared/types.ts';
 
 export interface Building extends RepoFile { x: number; z: number; h: number; color: string }
-export interface District { name: string; x: number; z: number; w: number; d: number; depth: number }
+export interface District { name: string; x: number; z: number; w: number; d: number; depth: number; tone: number }
 
-const CELL = 1.6;
-const PAD = 0.8;
+const CELL = 1.7;
+const PAD = 0.7;
+const STREET = 0.5;
 
 const COLORS: [RegExp, string, string][] = [
-  [/\.(tsx|jsx|vue|svelte)$/i, '#8f7cf0', 'Components'],
-  [/\.(ts|js|mjs|cjs)$/i, '#27d3e0', 'JavaScript / TypeScript'],
-  [/\.(py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh)$/i, '#ff6f91', 'Other code'],
-  [/\.(html|css|scss)$/i, '#ffb03a', 'Markup and styles'],
-  [/\.sql$/i, '#5fd17a', 'Database'],
-  [/./, '#c9c4e0', 'Docs and config'],
+  [/\.(tsx|jsx|vue|svelte)$/i, '#a897ff', 'Components'],
+  [/\.(ts|js|mjs|cjs)$/i, '#5ccfe6', 'JavaScript / TypeScript'],
+  [/\.(py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh)$/i, '#ff8fab', 'Other code'],
+  [/\.(html|css|scss)$/i, '#ffbe5c', 'Markup and styles'],
+  [/\.sql$/i, '#7ddc93', 'Database'],
+  [/./, '#e4def5', 'Docs and config'],
 ];
 export const LEGEND = COLORS.map(([, color, label]) => ({ color, label }));
 const match = (path: string) => COLORS.find(([test]) => test.test(path))!;
 export const colorFor = (path: string) => match(path)[1];
 export const kindFor = (path: string) => match(path)[2];
-export const heightFor = (lines: number) => Math.min(20, 0.8 + Math.sqrt(lines) * 0.35);
+export const heightFor = (lines: number) => Math.min(11, 0.9 + Math.sqrt(lines) * 0.22);
 
 interface Folder { name: string; folders: Map<string, Folder>; files: RepoFile[] }
-interface Box { w: number; d: number; place: (x: number, z: number) => void }
+/** `place` puts the box at (x, z); it may be given more room than it needs, to close gaps. */
+interface Box { w: number; d: number; place: (x: number, z: number, w: number, d: number, tone: number) => void }
+interface Spot { box: Box; x: number; z: number; w: number; d: number }
 
-/** Folders become districts, packed in rows with streets between them. */
+/** Lays boxes in rows. Tries several row widths and keeps the squarest, tightest result. */
+function shelve(boxes: Box[]) {
+  const sorted = [...boxes].sort((a, b) => b.d - a.d || b.w - a.w);
+  const widest = Math.max(...sorted.map((b) => b.w));
+  const area = sorted.reduce((sum, b) => sum + b.w * b.d, 0);
+  let best: { spots: Spot[]; w: number; d: number; score: number } | undefined;
+
+  for (const factor of [0.8, 0.95, 1.1, 1.25, 1.45, 1.7]) {
+    const limit = Math.max(widest, Math.sqrt(area) * factor);
+    const rows: Box[][] = [[]];
+    let x = 0;
+    for (const box of sorted) {
+      if (x > 0 && x + box.w > limit + 0.001) {
+        rows.push([]);
+        x = 0;
+      }
+      rows[rows.length - 1].push(box);
+      x += box.w;
+    }
+    const w = Math.max(...rows.map((row) => row.reduce((sum, b) => sum + b.w, 0)));
+    const spots: Spot[] = [];
+    let z = 0;
+    for (const row of rows) {
+      const depth = Math.max(...row.map((b) => b.d));
+      // Share spare width out, so every row ends flush.
+      const spare = (w - row.reduce((sum, b) => sum + b.w, 0)) / row.length;
+      let left = 0;
+      for (const box of row) {
+        spots.push({ box, x: left, z, w: box.w + spare, d: depth });
+        left += box.w + spare;
+      }
+      z += depth;
+    }
+    const score = Math.max(w, z) ** 2;
+    if (!best || score < best.score) best = { spots, w, d: z, score };
+  }
+  return best!;
+}
+
+/** The files of one folder as a neat grid, tallest at the back so none hide the others. */
+function grid(files: RepoFile[], buildings: Building[]): Box {
+  const columns = Math.ceil(Math.sqrt(files.length));
+  const w = columns * CELL;
+  const d = Math.ceil(files.length / columns) * CELL;
+  return {
+    w,
+    d,
+    place: (left, top, roomW, roomD) =>
+      [...files]
+        .sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path))
+        .forEach((file, i) =>
+          buildings.push({
+            ...file,
+            x: left + (roomW - w) / 2 + (i % columns) * CELL + CELL / 2,
+            z: top + (roomD - d) / 2 + Math.floor(i / columns) * CELL + CELL / 2,
+            h: heightFor(file.lines),
+            color: colorFor(file.path),
+          }),
+        ),
+  };
+}
+
+/** Folders become districts, set out as city blocks with streets between them. */
 export function layoutCity(files: RepoFile[]) {
   const root: Folder = { name: '', folders: new Map(), files: [] };
   for (const file of files) {
@@ -41,42 +106,30 @@ export function layoutCity(files: RepoFile[]) {
 
   function pack(folder: Folder, depth: number): Box {
     const items: Box[] = [...folder.folders.values()].map((child) => pack(child, depth + 1));
-    for (const file of folder.files) {
-      items.push({
-        w: CELL,
-        d: CELL,
-        place: (x, z) =>
-          buildings.push({ ...file, x: x + CELL / 2, z: z + CELL / 2, h: heightFor(file.lines), color: colorFor(file.path) }),
-      });
-    }
-    items.sort((a, b) => b.d - a.d);
-    const rowWidth = Math.max(...items.map((i) => i.w), Math.sqrt(items.reduce((sum, i) => sum + i.w * i.d, 0)) * 1.1);
-    const spots: [Box, number, number][] = [];
-    let x = 0, z = 0, rowDepth = 0, width = 0;
-    for (const item of items) {
-      if (x > 0 && x + item.w > rowWidth + 0.001) {
-        z += rowDepth;
-        x = 0;
-        rowDepth = 0;
-      }
-      spots.push([item, x, z]);
-      x += item.w;
-      rowDepth = Math.max(rowDepth, item.d);
-      width = Math.max(width, x);
-    }
-    const w = width + PAD * 2;
-    const d = z + rowDepth + PAD * 2;
+    if (folder.files.length) items.push(grid(folder.files, buildings));
+    const inner = shelve(items);
+    const edge = PAD * 2 + STREET;
     return {
-      w,
-      d,
-      place: (left, top) => {
-        districts.push({ name: folder.name, x: left + w / 2, z: top + d / 2, w: w - 0.4, d: d - 0.4, depth });
-        for (const [item, ix, iz] of spots) item.place(left + PAD + ix, top + PAD + iz);
+      w: inner.w + edge,
+      d: inner.d + edge,
+      place: (left, top, w, d, tone) => {
+        districts.push({ name: folder.name, x: left + w / 2, z: top + d / 2, w: w - STREET, d: d - STREET, depth, tone });
+        const scaleX = (w - edge) / inner.w;
+        const scaleZ = (d - edge) / inner.d;
+        inner.spots.forEach((spot, i) =>
+          spot.box.place(
+            left + edge / 2 + spot.x * scaleX,
+            top + edge / 2 + spot.z * scaleZ,
+            spot.w * scaleX,
+            spot.d * scaleZ,
+            depth === 0 ? i : tone,
+          ),
+        );
       },
     };
   }
 
   const city = pack(root, 0);
-  city.place(-city.w / 2, -city.d / 2);
+  city.place(-city.w / 2, -city.d / 2, city.w, city.d, 0);
   return { buildings, districts, size: Math.max(city.w, city.d) };
 }

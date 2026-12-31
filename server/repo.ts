@@ -1,12 +1,9 @@
 import { unzipSync } from 'fflate';
 import type { Repo, RepoFile } from '../shared/types.ts';
+import { countLines, LIMITS, LOCAL_KEY, wanted } from '../shared/files.ts';
 import { findImports } from './imports.ts';
 
-export const LIMITS = { zipBytes: 30e6, fileBytes: 500e3, totalBytes: 60e6, files: 1500 };
-
-const SKIP_DIRS = /(^|\/)(node_modules|vendor|dist|build|out|coverage|\.git|\.next)\//;
-const CODE = /\.(jsx?|tsx?|mjs|cjs|py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh|sql|html|css|scss|vue|svelte|json|ya?ml|toml|md)$/i;
-const LOCKFILE = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock)$/;
+export { LIMITS };
 
 export class RepoError extends Error {
   status: number;
@@ -32,7 +29,7 @@ export function readZip(zip: Uint8Array): Pick<Repo, 'files' | 'imports' | 'trun
   const entries = unzipSync(zip, {
     filter: ({ name, originalSize }) => {
       const path = strip(name);
-      if (!CODE.test(path) || SKIP_DIRS.test(path) || LOCKFILE.test(path)) return false;
+      if (!wanted(path)) return false;
       if (originalSize > LIMITS.fileBytes) return false;
       if (count >= LIMITS.files || total + originalSize > LIMITS.totalBytes) {
         truncated = true;
@@ -69,8 +66,49 @@ async function download(url: string): Promise<Uint8Array> {
   return Buffer.concat(chunks);
 }
 
+type Source = Repo & { contents: Map<string, Uint8Array> };
+
+// Folders sent from someone's PC: held in memory only, a few at a time, for half an hour.
+const folders = new Map<string, { at: number; source: Source }>();
+const FOLDER_TTL = 30 * 60_000;
+
+export function saveFolder(key: string, name: string, sent: unknown) {
+  const id = LOCAL_KEY.exec(key)?.[1];
+  if (!id || !Array.isArray(sent)) throw new RepoError('That folder could not be read.');
+  // Checked again here: the server does not trust what it is sent.
+  const contents = new Map<string, Uint8Array>();
+  const encoder = new TextEncoder();
+  for (const file of sent.slice(0, LIMITS.files)) {
+    const { path, content } = file ?? {};
+    if (typeof path !== 'string' || typeof content !== 'string' || path.length > 300 || !wanted(path)) continue;
+    const bytes = encoder.encode(content);
+    if (bytes.length <= LIMITS.fileBytes) contents.set(path, bytes);
+  }
+  if (!contents.size) throw new RepoError('No code files to read in that folder.', 422);
+  const paths = [...contents.keys()].sort((a, b) => a.localeCompare(b));
+  const source: Source = {
+    owner: '~local',
+    name,
+    files: paths.map((path) => ({ path, lines: countLines(new TextDecoder().decode(contents.get(path)!)) })),
+    imports: findImports(paths, (path) => contents.get(path)!),
+    truncated: false,
+    contents,
+  };
+  folders.delete(id);
+  folders.set(id, { at: Date.now(), source });
+  if (folders.size > 3) folders.delete(folders.keys().next().value!);
+}
+
+export const forgetFolder = (key: string) => folders.delete(LOCAL_KEY.exec(key)?.[1] ?? '');
+
 /** The repo plus the contents of its files. */
-export async function loadSource(input: string): Promise<Repo & { contents: Map<string, Uint8Array> }> {
+export async function loadSource(input: string): Promise<Source> {
+  const id = LOCAL_KEY.exec(input)?.[1];
+  if (id) {
+    const kept = folders.get(id);
+    if (!kept || Date.now() - kept.at > FOLDER_TTL) throw new RepoError('Open the folder again to use the AI.', 410);
+    return kept.source;
+  }
   const { owner, name } = parseRepo(input);
   const zip = await download(`https://codeload.github.com/${owner}/${name}/zip/HEAD`);
   const { files, imports, truncated, contents } = readZip(zip);

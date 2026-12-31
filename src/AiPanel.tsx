@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { aiFetch, errorFrom } from './api.ts';
 import type { Tour } from './TourCaption.tsx';
 
 interface Result { path: string; summary: string | null; startLine: number }
@@ -10,13 +11,6 @@ interface Props {
   onTour: (tour: Tour) => void;
 }
 
-async function errorFrom(res: Response) {
-  return (await res.json().catch(() => null))?.error ?? 'The server is not responding.';
-}
-
-const post = (path: string, body: object) =>
-  fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-
 export default function AiPanel({ repo, onSummaries, onPick, onTour }: Props) {
   const [known, setKnown] = useState(0);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -26,7 +20,7 @@ export default function AiPanel({ repo, onSummaries, onPick, onTour }: Props) {
   const [error, setError] = useState('');
 
   async function refresh() {
-    const res = await fetch(`/api/ai/summaries?url=${encodeURIComponent(repo)}`);
+    const res = await aiFetch(`/summaries?url=${encodeURIComponent(repo)}`);
     if (!res.ok) throw new Error(await errorFrom(res));
     const summaries: Record<string, string> = await res.json();
     setKnown(Object.keys(summaries).length);
@@ -53,7 +47,7 @@ export default function AiPanel({ repo, onSummaries, onPick, onTour }: Props) {
   const learn = () =>
     run(async () => {
       setProgress({ done: 0, total: 0 });
-      const res = await post('/api/ai/index', { url: repo });
+      const res = await aiFetch('/index', { url: repo });
       if (!res.ok || !res.body) throw new Error(await errorFrom(res));
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = '';
@@ -74,18 +68,16 @@ export default function AiPanel({ repo, onSummaries, onPick, onTour }: Props) {
       }
     });
 
-  function find(event: FormEvent) {
-    event.preventDefault();
+  const find = () =>
     run(async () => {
-      const res = await post('/api/ai/search', { url: repo, question });
+      const res = await aiFetch('/search', { url: repo, question });
       if (!res.ok) throw new Error(await errorFrom(res));
       setResults(await res.json());
     });
-  }
 
   const tour = () =>
     run(async () => {
-      const res = await post('/api/ai/ask', { url: repo, question });
+      const res = await aiFetch('/ask', { url: repo, question });
       if (!res.ok) throw new Error(await errorFrom(res));
       setResults(null);
       onTour({ question, ...(await res.json()) });
@@ -93,28 +85,44 @@ export default function AiPanel({ repo, onSummaries, onPick, onTour }: Props) {
 
   return (
     <div className="ai">
-      <button onClick={learn} disabled={busy}>
-        {progress ? `Reading ${progress.done}/${progress.total || '…'}` : known ? `AI knows ${known} files · update` : 'Teach the AI this project'}
-      </button>
       {known > 0 && (
-        <form onSubmit={find}>
-          <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Where does login happen?" aria-label="Ask about this project" maxLength={300} required />
-          <button disabled={busy}>Find</button>
-          <button type="button" disabled={busy || !question.trim()} onClick={tour}>Ask</button>
+        <form onSubmit={(e) => { e.preventDefault(); tour(); }}>
+          <label htmlFor="question">Ask about this project</label>
+          <textarea
+            id="question" rows={3} value={question} maxLength={300} required
+            placeholder="Where does login happen?"
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (question.trim() && !busy) tour(); } }}
+          />
+          <div className="row">
+            <button disabled={busy}>{busy && !progress ? 'Thinking…' : 'Ask & tour'}</button>
+            <button type="button" className="quiet" disabled={busy || !question.trim()} onClick={find}>Find files</button>
+          </div>
         </form>
       )}
       <p role="alert" className="error">{error}</p>
       {results && (
-        <ul aria-label="Search results">
-          {results.map((r) => (
-            <li key={r.path}>
-              <button className="link" onClick={() => onPick(r.path)}>{r.path}</button>
-              <span>{r.summary}</span>
-            </li>
-          ))}
-          <li><button className="link" onClick={() => setResults(null)}>Clear results</button></li>
-        </ul>
+        <>
+          <ul className="list" aria-label="Search results">
+            {results.map((r) => (
+              <li key={r.path}>
+                <button onClick={() => onPick(r.path)}>
+                  <b>{r.path}</b>
+                  <small>{r.summary}</small>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <button className="quiet" onClick={() => setResults(null)}>Clear results</button>
+        </>
       )}
+      <div className="learn">
+        <p className="muted">{known ? `The AI has read ${known} files.` : 'First, let the AI read the project so it can answer questions.'}</p>
+        <button className={known ? 'quiet' : ''} onClick={learn} disabled={busy}>
+          {progress ? `Reading ${progress.done} of ${progress.total || '…'}` : known ? 'Update' : 'Teach the AI this project'}
+        </button>
+        {progress && progress.total > 0 && <progress value={progress.done} max={progress.total} aria-label="Files read" />}
+      </div>
     </div>
   );
 }

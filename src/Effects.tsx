@@ -33,7 +33,7 @@ export default function Effects({ strong }: { strong: boolean }) {
     const material = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
-      uniforms: { map: { value: target.texture }, size: { value: new THREE.Vector2() }, glitch: { value: 0 }, seed: { value: 0 }, boost: { value: 1 } },
+      uniforms: { map: { value: target.texture }, size: { value: new THREE.Vector2() }, glitch: { value: 0 }, seed: { value: 0 }, boost: { value: 0.6 } },
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
     quad.frustumCulled = false;
@@ -53,7 +53,7 @@ export default function Effects({ strong }: { strong: boolean }) {
   // The full comic effect during tours, calmer while exploring.
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
-    pass.material.uniforms.boost.value = strong ? 2.2 : 1;
+    pass.material.uniforms.boost.value = strong ? 2.2 : 0.6;
     invalidate();
   }, [pass, strong, invalidate]);
 
