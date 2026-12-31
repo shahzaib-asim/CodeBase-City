@@ -1,6 +1,7 @@
 import express from 'express';
 import { existsSync } from 'node:fs';
 import type { Repo } from '../shared/types.ts';
+import { accounts } from './accounts.ts';
 import { ai } from './ai.ts';
 import { loadRepo, parseRepo, RepoError } from './repo.ts';
 
@@ -38,6 +39,8 @@ app.get('/api/repo', async (req, res) => {
     res.status(500).json({ error: 'Could not read that repository.' });
   }
 });
+
+app.use('/api', accounts);
 
 if (existsSync('dist')) app.use(express.static('dist'));
 

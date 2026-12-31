@@ -1,16 +1,10 @@
 import express, { type Response } from 'express';
-import { createDb } from './db.ts';
+import { database } from './database.ts';
 import { explain } from './explain.ts';
 import { forget, indexRepo, projectKey, search, summaries } from './indexer.ts';
 import { LOCAL_KEY } from '../shared/files.ts';
 import { forgetFolder, loadSource, RepoError, saveFolder } from './repo.ts';
 import { ask } from './tour.ts';
-
-let db: ReturnType<typeof createDb> | undefined;
-const database = () => {
-  if (!process.env.DATABASE_URL) throw new RepoError('The AI is not set up: DATABASE_URL is missing.', 503);
-  return (db ??= createDb());
-};
 
 /** A simple daily allowance, so one visitor cannot use up the free AI quota. */
 function allowance(limit: number) {

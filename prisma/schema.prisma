@@ -64,3 +64,33 @@ model Explanation {
   data      Json
   createdAt DateTime @default(now())
 }
+
+/// Someone who signed in with GitHub. We keep no password and no GitHub access token.
+model User {
+  id        Int         @id @default(autoincrement())
+  githubId  Int         @unique
+  login     String
+  createdAt DateTime    @default(now())
+  sessions  Session[]
+  cities    SavedCity[]
+}
+
+/// A signed-in browser. Only a fingerprint of its cookie is stored.
+model Session {
+  id        String   @id
+  userId    Int
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model SavedCity {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  repo      String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, repo])
+}

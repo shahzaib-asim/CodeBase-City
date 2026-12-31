@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { Repo } from '../shared/types.ts';
+import AccountCard, { useAccount } from './Account.tsx';
 import AiPanel from './AiPanel.tsx';
 import AllowAi from './AllowAi.tsx';
 import { aiFetch, errorFrom, onFolderGone } from './api.ts';
@@ -22,6 +23,7 @@ export default function App() {
   const [repo, setRepo] = useState<Repo | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const account = useAccount();
   const [local, setLocal] = useState<LocalProject | null>(null);
   const [allowed, setAllowed] = useState(false);
   const [selected, setSelected] = useState<Building | null>(null);
@@ -167,6 +169,8 @@ export default function App() {
             <p role="alert" className="error">{error}</p>
           </div>
           <button className="sample" disabled={busy} onClick={() => load(SAMPLE)}>Explore a sample city →</button>
+          <AccountCard account={account} onOpen={load} />
+          {new URLSearchParams(location.search).get('signin') === 'failed' && <p className="error">Sign-in did not work. Please try again.</p>}
         </div>
       </main>
     );
@@ -188,6 +192,11 @@ export default function App() {
               </button>
             )}
           </div>
+          {!local && account.user && (
+            <button className="quiet save" disabled={account.cities.includes(`${repo.owner}/${repo.name}`)} onClick={() => account.save(`${repo.owner}/${repo.name}`)}>
+              {account.cities.includes(`${repo.owner}/${repo.name}`) ? '★ Saved' : '☆ Save city'}
+            </button>
+          )}
           <h2>{repo.name}</h2>
           <p className="muted">{repo.owner} · {repo.files.length} files{repo.truncated && ' (showing part of a large repo)'}</p>
         </header>

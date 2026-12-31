@@ -205,3 +205,9 @@ button { font-size: 1.08em; }
 .guide section, .tagline, .detail strong { border-radius: 12px; }
 .detail pre, .detail .explain pre { border-radius: 10px; }
 .close { border-radius: 8px; }
+.signin { background: #fff; color: #140d2e; font: 400 18px var(--heading); letter-spacing: .04em; text-decoration: none; padding: 9px 16px; border: 3px solid #0d0820; border-radius: 10px; box-shadow: 0 4px 0 #0d0820; }
+.saved h2 { margin: 0; font-size: 24px; }
+.saved ul { list-style: none; margin: -4px -4px 0; padding: 4px 4px 8px; display: flex; flex-direction: column; gap: 10px; max-height: 232px; overflow: hidden auto; }
+.saved li { display: flex; gap: 10px; }
+.saved li button:first-child { flex: 1; font-family: var(--body); text-align: left; overflow-wrap: anywhere; }
+.files .save { width: 100%; margin-top: 10px; }
