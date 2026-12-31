@@ -4,7 +4,7 @@ Turn a code project into a comic-style 3D city you can walk through, and ask an 
 
 ![A project shown as a city, with one file's details open](docs/city.jpg)
 
-<!-- Add the live link here once the app is online. -->
+**[Try it live](https://codebase-city.onrender.com/)**. It runs on a free plan, so the first visit can take about a minute to wake up.
 
 ## What it does
 
