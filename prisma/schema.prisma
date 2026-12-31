@@ -1,0 +1,59 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../server/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Project {
+  id        Int      @id @default(autoincrement())
+  owner     String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  files     File[]
+  tours     Tour[]
+
+  @@unique([owner, name])
+}
+
+model File {
+  id        Int     @id @default(autoincrement())
+  projectId Int
+  path      String
+  lines     Int
+  /// Fingerprint of the contents, so an unchanged file is never summarised twice.
+  hash      String
+  summary   String?
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  chunks    Chunk[]
+
+  @@unique([projectId, path])
+}
+
+/// A piece of a file with its embedding, used to find code related to a question.
+model Chunk {
+  id        Int                        @id @default(autoincrement())
+  fileId    Int
+  startLine Int
+  content   String
+  embedding Unsupported("vector(768)")?
+  file      File                       @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([fileId])
+}
+
+/// A saved question, its answer and the camera stops.
+model Tour {
+  id        Int      @id @default(autoincrement())
+  projectId Int
+  question  String
+  answer    String
+  stops     Json
+  createdAt DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
