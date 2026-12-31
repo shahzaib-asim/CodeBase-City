@@ -48,7 +48,7 @@ export default function Guide() {
 
   return (
     <>
-      <button className="help" onClick={() => { setStep(0); dialog.current!.showModal(); }}>How it works</button>
+      <button className="help" onClick={() => { setStep(0); dialog.current!.showModal(); }} aria-label="How it works"><span className="long">How it works</span><span className="short" aria-hidden="true">?</span></button>
       <dialog ref={dialog} className="guide" aria-labelledby="guide-title" onClose={() => localStorage.setItem(SEEN, '1')}>
         <header>
           <h2 id="guide-title">How it works</h2>

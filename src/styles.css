@@ -160,7 +160,6 @@ a { color: #27d3e0; }
 .choices button[aria-pressed='true'] { background: #ffd23f; color: #140d2e; }
 .choices small { display: block; font-weight: 400; font-size: 12px; opacity: .85; }
 .choices p { margin: 0; }
-@media (max-width: 640px) { .settings { top: 8px; left: 8px; right: auto; align-items: flex-start; } }
 /* Top corner, clear of the panel and the key. */
 @media (min-width: 641px) { .explore + .help { top: 12px; right: 12px; bottom: auto; left: auto; translate: none; } }
 /* Mid-sized windows: details go along the bottom so they don't hide the selected building. */
@@ -169,24 +168,6 @@ a { color: #27d3e0; }
   .detail pre { max-height: 100px; }
   .explore .detail.wide { width: auto; min-width: 0; max-height: 68%; }
   .explore:has(.detail) .legend { display: none; }
-}
-@media (max-width: 640px) {
-  .help { bottom: auto; top: 8px; left: auto; right: 8px; translate: none; }
-  .tour { left: 8px; right: 8px; bottom: auto; top: 56px; max-height: 38%; }
-  .explore .detail { top: 56px; width: auto; max-height: 45%; }
-  .detail pre { max-height: 110px; }
-  .explore .detail.wide { width: auto; min-width: 0; max-height: 75%; z-index: 12; }
-  .stage { inset: 0 0 46% 0; }
-  .files { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 40%; }
-  .detail { left: 8px; right: 8px; top: 8px; max-width: none; }
-  .legend { display: none; }
-  .files { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; height: 46%; padding: 12px; gap: 10px; }
-  .files h2 { margin-top: 8px; font-size: 18px; }
-  /* On a phone the whole sheet scrolls, so nothing is squeezed. */
-  .files { overflow: auto; }
-  .files > * { flex-shrink: 0; }
-  .files .tab { flex: none; overflow: visible; }
-  .files .tab > .list { flex: none; height: 240px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 h2, h3, button, .tagline, .detail strong, .choices b, .guide li b { font-family: var(--heading); font-weight: 400; letter-spacing: .04em; }
@@ -199,7 +180,6 @@ button { font-size: 1.08em; }
 .resizer { position: absolute; z-index: 13; top: 16px; bottom: 16px; left: calc(var(--panel, 320px) + 10px); width: 16px; cursor: ew-resize; touch-action: none; }
 .resizer::after { content: ''; position: absolute; left: 5px; top: 50%; width: 6px; height: 56px; translate: 0 -50%; border-radius: 4px; background: #27d3e0; border: 1px solid #0d0820; transition: height .15s, background-color .15s; }
 .resizer:hover::after, .resizer:active::after, .resizer:focus-visible::after { height: 96px; background: #ff3d81; }
-@media (max-width: 640px) { .resizer { display: none; } .explore .files { width: auto; } }
 /* Rounded corners on every box. */
 .panel, .tour { border-radius: 16px; }
 .guide section, .tagline, .detail strong { border-radius: 12px; }
@@ -234,12 +214,61 @@ button { font-size: 1.08em; }
 .guide form { position: sticky; bottom: 0; background: #140d2e; }
 .overview > button { position: sticky; top: -4px; z-index: 2; width: 100%; }
 .ai > .list + button { position: sticky; bottom: -4px; z-index: 2; }
-/* On phones the whole side panel scrolls, so "New city" is pinned as well. */
-@media (max-width: 640px) {
-  .files header { display: contents; }
-  .files header .row { position: sticky; top: -12px; z-index: 3; margin: -12px -12px 0; padding: 12px 12px 6px; background: #140d2e; }
-  .overview > button { position: static; }
-}
 .waiting progress { width: 100%; }
 .waiting p { margin: 4px 0 0; }
 .overview [aria-live] > .quiet { width: 100%; margin-top: 10px; }
+/* Only phones use these. */
+.title-chip, .key, .sheet-close, .tabs .sheet-close, .short { display: none; }
+
+/* Phones: the city fills the screen and everything else is a sheet from the bottom. */
+@media (max-width: 640px) {
+  input, textarea { font-size: 16px; } /* smaller text makes iPhones zoom in */
+  button { min-height: 44px; }
+  .dots button { min-height: 0; }
+  .detail .lines pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .long { display: none; }
+  .short { display: inline; }
+  .resizer, .legend { display: none; }
+  /* A phone browser cannot open a folder. */
+  .landing .folder-button, .card .or, .card .hint { display: none; }
+  .hero { padding-top: 48px; }
+
+  .help, .explore + .help { top: 8px; right: 8px; bottom: auto; left: auto; translate: none; width: 44px; padding: 0; }
+  .settings { top: 8px; right: 60px; }
+  .settings > button { width: 44px; padding: 0; }
+  .title-chip { display: block; position: absolute; z-index: 9; top: 8px; left: 8px; right: 112px; width: fit-content; max-width: calc(100% - 120px); margin: 0; padding: 9px 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: #140d2eee; border: 3px solid #0d0820; border-radius: 10px; font: 400 18px/20px var(--heading); letter-spacing: .04em; }
+
+  .stage { inset: 0 0 70px 0; }
+  .explore:has(.detail) .stage { bottom: 52%; }
+  .explore:has(.tour) .stage { bottom: 45%; }
+
+  .explore .panel.files, .explore .panel.detail, .explore .tour { top: auto; left: 0; right: 0; bottom: 0; width: auto; min-width: 0; max-width: none; margin: 0; border-radius: 18px 18px 0 0; }
+
+  .explore .panel.files { display: block; max-height: none; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  .files:not(.open) > header, .files:not(.open) > .tab { display: none !important; }
+  .explore .panel.files.open { display: flex; flex-direction: column; gap: 0; height: 75%; overflow: auto; padding-top: 0; }
+  .files.open > * { flex-shrink: 0; }
+  .files.open .tabs { order: -1; }
+  .files.open .tabs { position: sticky; top: 0; z-index: 4; box-shadow: 0 0 0 8px #140d2e; margin: 8px 0 14px; }
+  .files.open .tabs .sheet-close { display: block; flex: 0 0 52px; }
+  .files header h2 { margin-top: 12px; }
+  .files .tab { overflow: visible; min-height: auto; padding: 0; margin-top: 14px; }
+  .files .tab > .list { flex: none; height: auto; overflow: visible; }
+  .list button { min-height: 44px; }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 12px; list-style: none; margin: 10px 0 0; padding: 0; font-size: 12px; }
+  .key span { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 4px; vertical-align: -1px; }
+
+  .explore:has(.detail) .files, .explore:has(.tour) .files { display: none; }
+  .explore .panel.detail { height: 52%; max-height: none; padding: 12px 14px; z-index: 14; }
+  .explore .panel.detail.wide { height: 90%; }
+  .detail pre { max-height: 160px; }
+  .detail-head { top: -12px; margin: -12px -14px 10px; padding: 12px 14px 8px; }
+  .detail-head .close { top: 12px; right: 12px; width: 44px; }
+  .detail-head strong { min-height: 44px; margin-right: 56px; padding-top: 8px; }
+  .links { max-height: none; }
+  .links .link { min-height: 36px; text-align: left; }
+
+  .explore .tour { max-height: 45%; padding: 12px 14px; }
+  .tour .controls { bottom: -12px; margin-bottom: -12px; }
+  .overview > button { position: static; }
+}

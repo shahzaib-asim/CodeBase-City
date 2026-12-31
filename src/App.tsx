@@ -44,12 +44,18 @@ export default function App() {
   const [lively, setLively] = useState(() => localStorage.getItem('codebase-city:lively') === '1');
   useEffect(() => localStorage.setItem('codebase-city:lively', lively ? '1' : '0'), [lively]);
   const [tab, setTab] = useState<'files' | 'ai'>('files');
+  // On phones the panel is a sheet that stays down until a tab is tapped.
+  const [sheet, setSheet] = useState(false);
   const [tour, setTour] = useState<Tour | null>(null);
   const [step, setStep] = useState(0);
   const route = useMemo(
     () => (tour?.stops ?? []).flatMap((s) => city?.buildings.find((b) => b.path === s.path) ?? []),
     [tour, city],
   );
+
+  useEffect(() => {
+    if (selected || tour) setSheet(false);
+  }, [selected, tour]);
 
   function goTo(next: number) {
     setStep(next);
@@ -202,7 +208,8 @@ export default function App() {
       <div className="stage">
         <City city={city} selected={selected} onSelect={setSelected} roads={roads} showRoads={showRoads} route={tour ? route.slice(0, step) : null} lively={lively} name={repo.name} />
       </div>
-      <aside className="panel files">
+      <p className="title-chip">{repo.name}</p>
+      <aside className={sheet ? 'panel files open' : 'panel files'}>
         <header>
           <div className="row">
             <button className="quiet" onClick={() => { setRepo(null); history.replaceState(null, '', location.pathname); }}>← New city</button>
@@ -220,11 +227,15 @@ export default function App() {
           <h2>{repo.name}</h2>
           <p className="muted">{repo.owner} · {view.files.length} files{view.files.length < repo.files.length && `, ${repo.files.length - view.files.length} hidden`}{repo.truncated && ' (showing part of a large repo)'}</p>
           {!!repo.stack?.length && <ul className="stack" aria-label="Built with">{repo.stack.map((name) => <li key={name}>{name}</li>)}</ul>}
+          <ul className="key" aria-label="Colours">
+            {legendFor(view.files.map((f) => f.path)).map((l) => <li key={l.label}><span style={{ background: l.color }} />{l.label}</li>)}
+          </ul>
         </header>
         <nav className="tabs" aria-label="Panel">
           {(['files', 'ai'] as const).map((t) => (
-            <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{t === 'files' ? 'Files' : 'Ask AI'}</button>
+            <button key={t} aria-pressed={tab === t} onClick={() => { setTab(t); setSheet(true); }}>{t === 'files' ? 'Files' : 'Ask AI'}</button>
           ))}
+          <button className="sheet-close" aria-label="Close panel" onClick={() => setSheet(false)}>▾</button>
         </nav>
         <div className="tab" hidden={tab !== 'files'}>
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Find a file…" aria-label="Find a file" />

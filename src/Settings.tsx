@@ -20,7 +20,7 @@ export default function Settings({ lively, onChange }: { lively: boolean; onChan
   }, [open]);
   return (
     <div className="settings">
-      <button aria-expanded={open} onClick={() => setOpen(!open)}>⚙ Settings</button>
+      <button aria-expanded={open} aria-label="Settings" onClick={() => setOpen(!open)}>⚙<span className="long"> Settings</span></button>
       {open && (
         <div className="panel choices" role="group" aria-label="City style">
           <b>City style</b>
