@@ -27,7 +27,7 @@ export const IN_COLOR = '#ff3d81';
 const STEPS = 16;
 
 /** Every import as a low arc from roof to roof, so buildings and districts do not hide it. */
-function AllRoads({ roads }: { roads: Road[] }) {
+function AllRoads({ roads, faded }: { roads: Road[]; faded: boolean }) {
   const points = useMemo(
     () => roads.flatMap(([from, to]) => {
       const a = new THREE.Vector3(from.x, from.h + 0.3, from.z);
@@ -40,21 +40,23 @@ function AllRoads({ roads }: { roads: Road[] }) {
     }),
     [roads],
   );
-  return <Line points={points} segments color="#5ff2ff" lineWidth={1.6} transparent opacity={0.75} raycast={() => null} />;
+  return <Line points={points} segments color="#5ff2ff" lineWidth={1.6} transparent opacity={faded ? 0.1 : 0.6} raycast={() => null} />;
 }
 
-/** Arcs for the selected file, plus optional thinner ones for every import. */
-export default function Roads({ roads, selected, showAll, route }: { roads: Road[]; selected: Building | null; showAll: boolean; route: Building[] | null }) {
+/** Arcs for the file being pointed at or selected, plus optional thinner ones for every import. */
+export default function Roads({ roads, selected, hovered, showAll, route }: { roads: Road[]; selected: Building | null; hovered: Building | null; showAll: boolean; route: Building[] | null }) {
+  const pointed = hovered && roads.some(([a, b]) => a === hovered || b === hovered) ? hovered : null;
+  const focus = pointed ?? selected;
   return (
     <>
-      {showAll && roads.length > 0 && <AllRoads roads={roads} />}
+      {showAll && roads.length > 0 && <AllRoads roads={roads} faded={focus !== null} />}
       {route?.slice(1).map((to, i) => <Arc key={to.path} from={route[i]} to={to} color="#ffffff" />)}
       {!route &&
-        selected &&
+        focus &&
         roads
-          .filter(([a, b]) => a === selected || b === selected)
+          .filter(([a, b]) => a === focus || b === focus)
           .slice(0, 60)
-          .map(([a, b]) => <Arc key={`${a.path}>${b.path}`} from={a} to={b} color={a === selected ? OUT_COLOR : IN_COLOR} />)}
+          .map(([a, b]) => <Arc key={`${a.path}>${b.path}`} from={a} to={b} color={a === focus ? OUT_COLOR : IN_COLOR} />)}
     </>
   );
 }

@@ -36,7 +36,12 @@ export async function indexRepo(db: Db, input: string, progress: (done: number, 
   progress(done, picked.length);
   for (let i = 0; i < todo.length; i += BATCH) {
     const batch = todo.slice(i, i + BATCH);
-    const summaries = await summarise(batch.map((f) => ({ path: f.path, code: f.code.slice(0, 3000) })));
+    // Empty files are counted without asking the AI about them.
+    const filled = batch.filter((f) => f.code.trim());
+    const summaries = filled.length
+      ? await summarise(filled.map((f) => ({ path: f.path, code: f.code.slice(0, 3000) })))
+      : new Map<string, string>();
+    for (const f of batch) if (!f.code.trim()) summaries.set(f.path, 'This file is empty.');
     const pieces = batch.flatMap((f) => chunkFile(f.code).map((c) => ({ ...c, path: f.path })));
     const vectors = pieces.length
       ? await embed(pieces.map((p) => `${p.path}\n${summaries.get(p.path) ?? ''}\n${p.content}`), 'RETRIEVAL_DOCUMENT')

@@ -13,7 +13,7 @@ const SECTIONS = [
     ['🏢', 'Building = file', 'The taller it is, the more lines it has.'],
     ['🗺️', 'District = folder', 'Files that live together stand together.'],
     ['🎨', 'Colour = type', 'The key in the corner names each colour.'],
-    ['🌉', 'Arcs = imports', 'Yellow: what a file uses. Pink: who uses it.'],
+    ['🌉', 'Arcs = imports', 'Point at a building. Yellow: what it uses. Pink: who uses it.'],
   ] },
   { title: 'Move around', color: '#ff3d81', rows: [
     ['✋', 'Drag', 'Slide across the city.'],
@@ -22,13 +22,15 @@ const SECTIONS = [
     ['👆', 'Click a building', 'See its details.'],
   ] },
   { title: 'Ask the AI', color: '#a64dff', rows: [
-    ['💡', 'Explain this file', 'A plain-English walk through its code.'],
-    ['💬', 'Ask AI tab', 'Teach it the project once, then ask a question.'],
-    ['🚁', 'Ask & tour', 'It answers and flies you to the right files.'],
+    ['💡', 'Explain a file', 'Click a building: get a summary, or go line by line.'],
+    ['🗺️', 'Explain this project', 'In the Ask AI tab: what it is and how it works.'],
+    ['🚁', 'Ask & tour', 'Teach it once, ask a question, and fly to the answer.'],
   ] },
   { title: 'Extras', color: '#2ee65c', rows: [
     ['⚙️', 'Settings', 'Calm or lively city, and city sounds.'],
+    ['🧹', 'Hide clutter', 'Show only code and documents in the city.'],
     ['📤', 'Copy link', 'Share a GitHub city or a file.'],
+    ['⎋', 'Esc key', 'Close file details or a tour.'],
   ] },
 ];
 

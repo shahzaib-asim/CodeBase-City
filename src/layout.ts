@@ -1,3 +1,4 @@
+import { languageOf, type Group } from '../shared/languages.ts';
 import type { RepoFile } from '../shared/types.ts';
 
 export interface Building extends RepoFile { x: number; z: number; h: number; color: string }
@@ -7,18 +8,44 @@ const CELL = 1.7;
 const PAD = 0.7;
 const STREET = 0.5;
 
-const COLORS: [RegExp, string, string][] = [
-  [/\.(tsx|jsx|vue|svelte)$/i, '#a64dff', 'Components'],
-  [/\.(ts|js|mjs|cjs)$/i, '#00d9ff', 'JavaScript / TypeScript'],
-  [/\.(py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh)$/i, '#ff2e63', 'Other code'],
-  [/\.(html|css|scss)$/i, '#ff8a00', 'Markup and styles'],
-  [/\.sql$/i, '#2ee65c', 'Database'],
-  [/./, '#f4f4f4', 'Docs and config'],
-];
-export const LEGEND = COLORS.map(([, color, label]) => ({ color, label }));
-const match = (path: string) => COLORS.find(([test]) => test.test(path))!;
-export const colorFor = (path: string) => match(path)[1];
-export const kindFor = (path: string) => match(path)[2];
+const COLORS: Record<Group, [string, string]> = {
+  components: ['#a64dff', 'Components'],
+  js: ['#ffd23f', 'JavaScript'],
+  ts: ['#00d9ff', 'TypeScript'],
+  python: ['#3d6bff', 'Python'],
+  c: ['#9aa7c7', 'C'],
+  cpp: ['#ff2e63', 'C++'],
+  csharp: ['#0f9d8a', 'C#'],
+  java: ['#a8561f', 'Java / Kotlin'],
+  mobile: ['#ff8fd8', 'Dart / Swift'],
+  code: ['#8b2f5c', 'Other code'],
+  markup: ['#ff8a00', 'Markup and styles'],
+  database: ['#2ee65c', 'Database'],
+  other: ['#f4f4f4', 'Docs and config'],
+};
+/** The colour key, listing only what this project contains. */
+export function legendFor(paths: string[]) {
+  const used = new Set(paths.map((path) => languageOf(path)?.group ?? 'other'));
+  return Object.entries(COLORS).filter(([group]) => used.has(group as Group)).map(([, [color, label]]) => ({ color, label }));
+}
+const match = (path: string) => COLORS[languageOf(path)?.group ?? 'other'];
+export const colorFor = (path: string) => match(path)[0];
+export const kindFor = (path: string) => match(path)[1];
+/** Dot files and settings files: real, but rarely what you came to read. */
+const isClutter = (path: string) => {
+  const language = languageOf(path);
+  return /(^|\/)\./.test(path) || !language || (language.group === 'other' && !/\.mdx?$/i.test(path));
+};
+
+/** The project without its clutter, with the import positions renumbered to match. */
+export function tidy<T extends { files: RepoFile[]; imports: [number, number][] }>(repo: T): T {
+  const moved = new Map<number, number>();
+  const files = repo.files.filter((file, i) => !isClutter(file.path) && moved.set(i, moved.size));
+  if (!files.length) return repo;
+  const imports = repo.imports.flatMap(([a, b]) => (moved.has(a) && moved.has(b) ? [[moved.get(a)!, moved.get(b)!] as [number, number]] : []));
+  return { ...repo, files, imports };
+}
+
 export const heightFor = (lines: number) => Math.min(11, 0.9 + Math.sqrt(lines) * 0.22);
 
 interface Folder { name: string; folders: Map<string, Folder>; files: RepoFile[] }

@@ -1,5 +1,6 @@
 import express, { type Response } from 'express';
 import { database } from './database.ts';
+import { explainLines, overview } from './deep.ts';
 import { explain } from './explain.ts';
 import { forget, indexRepo, projectKey, search, summaries } from './indexer.ts';
 import { allowance, visitor } from './limits.ts';
@@ -11,7 +12,7 @@ import { ask } from './tour.ts';
 const countIndex = allowance(10, 3);
 const countSearch = allowance(200, 60);
 const countAsk = allowance(50, 15);
-const countExplain = allowance(100, 30);
+const countExplain = allowance(250, 80);
 const countFolder = allowance(30, 8);
 let indexing = false;
 
@@ -93,6 +94,22 @@ ai.post('/ask', async (req, res) => {
 ai.post('/explain', async (req, res) => {
   try {
     res.json(await explain(database(), String(req.body?.url ?? ''), String(req.body?.path ?? ''), countExplain(visitor(req))));
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+ai.post('/lines', async (req, res) => {
+  try {
+    res.json(await explainLines(database(), String(req.body?.url ?? ''), String(req.body?.path ?? ''), Number(req.body?.from), countExplain(visitor(req))));
+  } catch (error) {
+    fail(res, error);
+  }
+});
+
+ai.post('/overview', async (req, res) => {
+  try {
+    res.json(await overview(database(), String(req.body?.url ?? ''), countExplain(visitor(req))));
   } catch (error) {
     fail(res, error);
   }

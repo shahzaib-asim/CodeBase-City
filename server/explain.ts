@@ -39,7 +39,7 @@ export function cleanExplanation(raw: any, lines: number): Explanation {
 
 // A downloaded repo is kept briefly, so explaining several files downloads it once.
 const sources = new Map<string, { at: number; source: ReturnType<typeof loadSource> }>();
-function sourceOf(url: string) {
+export function sourceOf(url: string) {
   if (LOCAL_KEY.test(url)) return loadSource(url);
   const { owner, name } = projectKey(url);
   const key = `${owner}/${name}`;

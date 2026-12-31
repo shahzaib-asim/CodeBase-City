@@ -9,8 +9,8 @@ Turn a code project into a comic-style 3D city you can walk through, and ask an 
 ## What it does
 
 - **See a whole project at once.** Folders are districts, files are buildings, height follows lines of code, colour shows the type of file.
-- **Follow the connections.** Arcs show which JavaScript and TypeScript files import each other.
-- **Understand the code.** "Explain this file" walks through it line range by line range. Ask a question and it flies you to the files that answer it.
+- **Follow the connections.** Arcs show which files use each other, for JavaScript, TypeScript, Python, Dart, Java, Kotlin, C, C++, C#, Go, Rust, PHP, Ruby, Swift, stylesheets, web pages and more.
+- **Understand the code.** Get a detailed overview of the whole project, a summary of any file or a line-by-line walk through it. Ask a question and it flies you to the files that answer it.
 - **Open your own folder.** It is read in the browser, and nothing is sent unless you allow AI for it.
 - **Make it yours.** A calm or lively city, a resizable panel, links that reopen the same city and file, and saved cities after signing in with GitHub.
 
@@ -97,4 +97,4 @@ GitHub runs the tests and the build on every push ([checks](.github/workflows/ci
 
 ## Limits
 
-Public repositories only, 30 MB download, 1500 files, files up to 500 KB. Import arcs skip files over 200 KB and package imports.
+Public repositories only, 30 MB download, 1500 files, files up to 500 KB. Import arcs skip files over 200 KB and outside packages.

@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import type { Repo } from '../shared/types.ts';
 import AllowAi from './AllowAi.tsx';
 import Explain from './Explain.tsx';
+import LineByLine from './LineByLine.tsx';
 import { toSend, type LocalProject } from './local.ts';
 import { hasSecret } from '../shared/files.ts';
+import { languageOf } from '../shared/languages.ts';
 import { kindFor, type Building } from './layout.ts';
 import { IN_COLOR, OUT_COLOR, type Road } from './Roads.tsx';
 
@@ -44,18 +46,24 @@ export default function FileDetails({ repo, local, allowed, onAllow, file, all, 
   ];
   return (
     <section className={wide ? 'panel detail wide' : 'panel detail'} aria-label="File details">
-      <button className="close" onClick={onClose} aria-label="Close file details">✕</button>
-      <strong aria-live="polite">{file.path.slice(slash + 1)}</strong>
+      <header className="detail-head">
+        <button className="close" onClick={onClose} aria-label="Close file details">✕</button>
+        <strong aria-live="polite">{file.path.slice(slash + 1)}</strong>
+      </header>
       {summary && !wide && <p>{summary}</p>}
       {local && text !== undefined && hasSecret(text) ? (
         <p className="muted">This file looks like it holds a password or key, so it is never sent to the AI.</p>
       ) : local && !allowed ? (
         asking ? <AllowAi held={toSend(local).held} onAllow={onAllow} /> : <div className="explain"><button onClick={() => { setAsking(true); setWide(true); }}>Explain this file</button></div>
       ) : (
-        <Explain repo={local ? local.key : `${repo.owner}/${repo.name}`} path={file.path} code={code} onOpen={() => setWide(true)} />
+        <>
+          <Explain repo={local ? local.key : `${repo.owner}/${repo.name}`} path={file.path} code={code} onOpen={() => setWide(true)} />
+          {file.lines > 0 && <LineByLine repo={local ? local.key : `${repo.owner}/${repo.name}`} path={file.path} code={code} onOpen={() => setWide(true)} />}
+        </>
       )}
       <dl>
         <dt>Folder</dt><dd>{file.path.slice(0, slash) || '(top level)'}</dd>
+        <dt>Language</dt><dd>{languageOf(file.path)?.name ?? 'Other'}</dd>
         <dt>Type</dt><dd>{kindFor(file.path)}</dd>
         <dt>Lines</dt><dd>{file.lines.toLocaleString()}</dd>
         <dt>Size rank</dt><dd>#{rank} of {all.length}</dd>

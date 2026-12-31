@@ -1,5 +1,6 @@
 import type { Repo } from '../shared/types.ts';
-import { countLines, hasSecret, LIMITS, SKIP_DIRS, UPLOAD_BYTES, wanted } from '../shared/files.ts';
+import { countLines, hasSecret, isBinary, LIMITS, SKIP_DIRS, UPLOAD_BYTES, wanted } from '../shared/files.ts';
+import { detectStack } from '../shared/stack.ts';
 
 export interface LocalProject {
   repo: Repo;
@@ -22,8 +23,10 @@ export async function readProject(name: string, entries: Entry[]): Promise<Local
       truncated = true;
       break;
     }
+    const text = await file.text();
+    if (isBinary(text)) continue;
     total += file.size;
-    contents.set(entry.path, await file.text());
+    contents.set(entry.path, text);
   }
   if (!contents.size) throw new Error('No code files found in that folder.');
 
@@ -36,6 +39,7 @@ export async function readProject(name: string, entries: Entry[]): Promise<Local
     name,
     files: paths.map((path) => ({ path, lines: countLines(contents.get(path)!) })),
     imports: findImports(paths, (path) => encoder.encode(contents.get(path)!)),
+    stack: detectStack(paths, (path) => contents.get(path)!),
     truncated,
   };
   return { repo, contents, key: `~local/${idFor(name)}` };

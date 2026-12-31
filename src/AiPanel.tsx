@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { aiFetch, errorFrom } from './api.ts';
+import Overview from './Overview.tsx';
 import type { Tour } from './TourCaption.tsx';
 
 interface Result { path: string; summary: string | null; startLine: number }
@@ -85,6 +86,7 @@ export default function AiPanel({ repo, onSummaries, onPick, onTour }: Props) {
 
   return (
     <div className="ai">
+      <Overview repo={repo} onPick={onPick} />
       {known > 0 && (
         <form onSubmit={(e) => { e.preventDefault(); tour(); }}>
           <label htmlFor="question">Ask about this project</label>

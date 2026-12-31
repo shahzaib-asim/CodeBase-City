@@ -216,3 +216,30 @@ button { font-size: 1.08em; }
 .privacy ul { text-align: left; background: #140d2e; border: 2px solid #27d3e0; border-radius: 12px; padding: 12px 14px 12px 30px; display: flex; flex-direction: column; gap: 8px; }
 /* Keeps the open note clear of the button pinned to the bottom. */
 .privacy[open] { margin-bottom: 72px; }
+.stack { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stack li { font-size: 12px; background: #27d3e0; color: #0d0820; border: 2px solid #0d0820; border-radius: 8px; padding: 1px 8px; }
+.overview { margin: 0; }
+.overview ul, .overview ol { margin: 0; padding-left: 20px; }
+.overview li { margin-bottom: 6px; line-height: 1.55; }
+.overview .link { text-align: left; overflow-wrap: anywhere; }
+.explain ol.notes { list-style: none; padding: 0; }
+.explain .notes li { margin-bottom: 10px; }
+.detail .lines pre { margin: 0 0 3px; padding: 4px 8px; }
+.lines .notes p { margin: 0 0 0 4px; font-size: 14px; }
+.lines > button { width: 100%; }
+/* Close and back buttons stay in view while a box is scrolled. */
+.detail-head { position: sticky; top: -10px; z-index: 2; margin: -10px -10px 8px; padding: 10px 10px 8px; background: #140d2e; }
+.detail-head .close { top: 10px; right: 8px; }
+.tour .controls { position: sticky; bottom: -10px; margin: 0 -14px -10px; padding: 8px 14px 10px; background: #ffd23f; }
+.guide form { position: sticky; bottom: 0; background: #140d2e; }
+.overview > button { position: sticky; top: -4px; z-index: 2; width: 100%; }
+.ai > .list + button { position: sticky; bottom: -4px; z-index: 2; }
+/* On phones the whole side panel scrolls, so "New city" is pinned as well. */
+@media (max-width: 640px) {
+  .files header { display: contents; }
+  .files header .row { position: sticky; top: -12px; z-index: 3; margin: -12px -12px 0; padding: 12px 12px 6px; background: #140d2e; }
+  .overview > button { position: static; }
+}
+.waiting progress { width: 100%; }
+.waiting p { margin: 4px 0 0; }
+.overview [aria-live] > .quiet { width: 100%; margin-top: 10px; }

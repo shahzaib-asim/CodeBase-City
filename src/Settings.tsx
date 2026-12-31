@@ -12,6 +12,12 @@ export default function Settings({ lively, onChange }: { lively: boolean; onChan
   // Always off on arrival: sound only starts when you ask for it.
   const [sound, setSound] = useState(false);
   useEffect(() => (sound ? startCitySounds() : undefined), [sound]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [open]);
   return (
     <div className="settings">
       <button aria-expanded={open} onClick={() => setOpen(!open)}>⚙ Settings</button>

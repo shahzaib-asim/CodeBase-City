@@ -1,3 +1,4 @@
+import { tidy } from './layout.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { heightFor, layoutCity } from './layout.ts';
@@ -16,4 +17,11 @@ test('every file gets one building and none overlap', () => {
 test('height grows with lines and is capped', () => {
   assert.ok(heightFor(100) > heightFor(10));
   assert.equal(heightFor(1e6), 11);
+});
+
+test('hiding clutter keeps code and renumbers the imports', () => {
+  const repo = { files: ['.gitignore', 'a.js', 'package.json', 'b.js', 'README.md', '.github/x.js'].map((path) => ({ path, lines: 1 })), imports: [[1, 3], [2, 3]] as [number, number][] };
+  const shown = tidy(repo);
+  assert.deepEqual(shown.files.map((f) => f.path), ['a.js', 'b.js', 'README.md']);
+  assert.deepEqual(shown.imports, [[0, 1]]);
 });

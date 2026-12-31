@@ -15,7 +15,7 @@ import Settings from './Settings.tsx';
 import Skyline from './Skyline.tsx';
 import { shareSearch } from './share.ts';
 import TourCaption, { type Tour } from './TourCaption.tsx';
-import { layoutCity, LEGEND, type Building } from './layout.ts';
+import { layoutCity, legendFor, tidy, type Building } from './layout.ts';
 
 const SAMPLE = 'expressjs/express';
 
@@ -29,12 +29,16 @@ export default function App() {
   const [allowed, setAllowed] = useState(false);
   const [selected, setSelected] = useState<Building | null>(null);
   const [search, setSearch] = useState('');
-  const city = useMemo(() => repo && layoutCity(repo.files), [repo]);
+  const [hideClutter, setHideClutter] = useState(() => localStorage.getItem('codebase-city:tidy') === '1');
+  useEffect(() => localStorage.setItem('codebase-city:tidy', hideClutter ? '1' : '0'), [hideClutter]);
+  // What is on show: the whole project, or only its code and documents.
+  const view = useMemo(() => repo && (hideClutter ? tidy(repo) : repo), [repo, hideClutter]);
+  const city = useMemo(() => view && layoutCity(view.files), [view]);
   const roads = useMemo<Road[]>(() => {
-    if (!repo || !city) return [];
+    if (!view || !city) return [];
     const byPath = new Map(city.buildings.map((b) => [b.path, b]));
-    return repo.imports.map(([from, to]) => [byPath.get(repo.files[from].path)!, byPath.get(repo.files[to].path)!]);
-  }, [repo, city]);
+    return view.imports.map(([from, to]) => [byPath.get(view.files[from].path)!, byPath.get(view.files[to].path)!]);
+  }, [view, city]);
   const [showRoads, setShowRoads] = useState(false);
   const [panelWidth, setPanelWidth] = usePanelWidth();
   const [lively, setLively] = useState(() => localStorage.getItem('codebase-city:lively') === '1');
@@ -71,10 +75,24 @@ export default function App() {
 
   // Once the city is laid out, select the file named in the link.
   useEffect(() => {
-    if (!city || !wantedFile.current) return;
+    if (!city) return;
+    // A rebuilt city has new buildings, so the selection is found again by name.
+    if (!wantedFile.current) return setSelected((now) => now && (city.buildings.find((b) => b.path === now.path) ?? null));
     setSelected(city.buildings.find((b) => b.path === wantedFile.current) ?? null);
     wantedFile.current = null;
   }, [city]);
+
+  // Esc closes the tour or the file details, unless a popup or a text box has it first.
+  useEffect(() => {
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (document.querySelector('dialog[open], .settings .choices')) return;
+      if (tour) setTour(null);
+      else setSelected(null);
+    };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [tour]);
 
   // Keep the address bar matching what is on screen.
   useEffect(() => {
@@ -152,7 +170,7 @@ export default function App() {
     load(url);
   }
 
-  if (!repo || !city) {
+  if (!repo || !view || !city) {
     return (
       <main className="landing">
         <Skyline />
@@ -200,7 +218,8 @@ export default function App() {
             </button>
           )}
           <h2>{repo.name}</h2>
-          <p className="muted">{repo.owner} · {repo.files.length} files{repo.truncated && ' (showing part of a large repo)'}</p>
+          <p className="muted">{repo.owner} · {view.files.length} files{view.files.length < repo.files.length && `, ${repo.files.length - view.files.length} hidden`}{repo.truncated && ' (showing part of a large repo)'}</p>
+          {!!repo.stack?.length && <ul className="stack" aria-label="Built with">{repo.stack.map((name) => <li key={name}>{name}</li>)}</ul>}
         </header>
         <nav className="tabs" aria-label="Panel">
           {(['files', 'ai'] as const).map((t) => (
@@ -212,6 +231,10 @@ export default function App() {
           <label className="toggle">
             <input type="checkbox" role="switch" checked={showRoads} onChange={(e) => setShowRoads(e.target.checked)} />
             Show all import roads ({roads.length})
+          </label>
+          <label className="toggle">
+            <input type="checkbox" role="switch" checked={hideClutter} onChange={(e) => setHideClutter(e.target.checked)} />
+            Hide dot files and settings
           </label>
           {search ? (
             <ul className="list">
@@ -254,7 +277,7 @@ export default function App() {
       {tour && <TourCaption tour={tour} step={step} onStep={goTo} onClose={() => setTour(null)} />}
       {selected && !tour && <FileDetails key={selected.path} repo={repo} local={local} allowed={allowed} onAllow={allow} file={selected} all={city.buildings} summary={summaries[selected.path]} roads={roads} onSelect={setSelected} onClose={() => setSelected(null)} />}
       <ul className="panel legend">
-        {LEGEND.map((l) => (
+        {legendFor(view.files.map((f) => f.path)).map((l) => (
           <li key={l.label}><span style={{ background: l.color }} />{l.label}</li>
         ))}
       </ul>

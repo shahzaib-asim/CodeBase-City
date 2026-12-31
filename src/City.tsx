@@ -110,7 +110,7 @@ interface Props {
   name: string;
 }
 
-function Buildings({ city, selected, onSelect }: Props) {
+function Buildings({ city, selected, onSelect, onHover }: Props & { onHover: (building: Building | null) => void }) {
   const mesh = useRef<THREE.InstancedMesh>(null);
   const ink = useRef<THREE.InstancedMesh>(null);
   const roofs = useRef<THREE.InstancedMesh>(null);
@@ -119,6 +119,7 @@ function Buildings({ city, selected, onSelect }: Props) {
   const canvas = useThree((s) => s.gl.domElement);
   // A pointing cursor over a building; the move cursor everywhere else.
   useEffect(() => { canvas.style.cursor = hovered === null ? '' : 'var(--cursor-point)'; }, [canvas, hovered]);
+  useEffect(() => onHover(hovered === null ? null : (city.buildings[hovered] ?? null)), [city, hovered, onHover]);
   const map = useMemo(windowTexture, []);
   useEffect(() => () => map.dispose(), [map]);
   const rise = useRef(0);
@@ -313,6 +314,7 @@ function Frame({ size }: { size: number }) {
 export default function City(props: Props) {
   const { districts, size } = props.city;
   const far = size * 2 + 30;
+  const [hovered, setHovered] = useState<Building | null>(null);
   return (
     <Canvas flat frameloop="demand" camera={{ fov: 45, far: far * 10 }}>
       <color attach="background" args={['#1a0f3d']} />
@@ -336,8 +338,8 @@ export default function City(props: Props) {
       )}
       <Surroundings width={districts[0].w} depth={districts[0].d} />
       <Trees districts={districts} />
-      <Buildings {...props} />
-      <Roads roads={props.roads} selected={props.selected} showAll={props.showRoads} route={props.route} />
+      <Buildings {...props} onHover={setHovered} />
+      <Roads roads={props.roads} selected={props.selected} hovered={hovered} showAll={props.showRoads} route={props.route} />
       <OrbitControls
         makeDefault
         // Dragging slides across the city; the right button turns it.
