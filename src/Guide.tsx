@@ -1,11 +1,44 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 
 const SEEN = 'codebase-city:guide-seen';
+
+// Short rows: a picture, a few bold words, one plain line.
+const SECTIONS = [
+  { title: 'Pick a project', color: '#ffd23f', rows: [
+    ['🔗', 'GitHub link', 'Paste the address of a public project.'],
+    ['📁', 'Your own folder', 'Open one from your PC. Nothing is sent unless you allow AI.'],
+    ['🏙️', 'Sample city', 'Or just look around an example.'],
+  ] },
+  { title: 'Read the city', color: '#27d3e0', rows: [
+    ['🏢', 'Building = file', 'The taller it is, the more lines it has.'],
+    ['🗺️', 'District = folder', 'Files that live together stand together.'],
+    ['🎨', 'Colour = type', 'The key in the corner names each colour.'],
+    ['🌉', 'Arcs = imports', 'Yellow: what a file uses. Pink: who uses it.'],
+  ] },
+  { title: 'Move around', color: '#ff3d81', rows: [
+    ['✋', 'Drag', 'Slide across the city.'],
+    ['🔍', 'Scroll or pinch', 'Zoom in and out.'],
+    ['🔄', 'Right-drag or two fingers', 'Turn and tilt the view.'],
+    ['👆', 'Click a building', 'See its details.'],
+  ] },
+  { title: 'Ask the AI', color: '#a64dff', rows: [
+    ['💡', 'Explain this file', 'A plain-English walk through its code.'],
+    ['💬', 'Ask AI tab', 'Teach it the project once, then ask a question.'],
+    ['🚁', 'Ask & tour', 'It answers and flies you to the right files.'],
+  ] },
+  { title: 'Extras', color: '#2ee65c', rows: [
+    ['⚙️', 'Settings', 'Calm or lively city, and city sounds.'],
+    ['📤', 'Copy link', 'Share a GitHub city or a file.'],
+  ] },
+];
 
 /** Quick start guide. Opens by itself on the first visit, and from the "How it works" button. */
 export default function Guide() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [firstVisit] = useState(() => !localStorage.getItem(SEEN));
+  const [step, setStep] = useState(0);
+  const section = SECTIONS[step];
+  const last = step === SECTIONS.length - 1;
 
   useEffect(() => {
     if (firstVisit && !dialog.current!.open) dialog.current!.showModal();
@@ -13,31 +46,35 @@ export default function Guide() {
 
   return (
     <>
-      <button className="help" onClick={() => dialog.current!.showModal()}>How it works</button>
+      <button className="help" onClick={() => { setStep(0); dialog.current!.showModal(); }}>How it works</button>
       <dialog ref={dialog} className="guide" aria-labelledby="guide-title" onClose={() => localStorage.setItem(SEEN, '1')}>
-        <h2 id="guide-title">Quick start</h2>
-        <p>Codebase City turns a code project into a city you can explore.</p>
-        <h3>1. Pick a project</h3>
-        <p>Paste the link of a public GitHub repository, or try the sample city.</p>
-        <h3>2. Read the city</h3>
-        <ul>
-          <li>Each building is a file. Taller means more lines.</li>
-          <li>Each district is a folder.</li>
-          <li>Colour shows the type of file (see the key).</li>
-          <li>Arcs show imports: yellow for what a file uses, pink for what uses it (JavaScript and TypeScript).</li>
-        </ul>
-        <h3>3. Explore</h3>
-        <ul>
-          <li>Drag to move across the city, scroll or pinch to zoom, right-drag or two fingers to turn.</li>
-          <li>Point at a building to see its name.</li>
-          <li>Click a building, or search for a file, to see its details and open it on GitHub.</li>
-          <li>You can also open a folder from your PC. It stays in your browser unless you allow AI for it.</li>
-          <li>Click a building and press “Explain this file” for a plain-English walk through its code.</li>
-          <li>Use “Copy link” to share a city or a file.</li>
-          <li>Open the “Ask AI” tab, teach the AI the project once, then ask something like “where does login happen?”. “Ask &amp; tour” answers and shows you around; “Find files” lists matching files.</li>
-        </ul>
+        <header>
+          <h2 id="guide-title">How it works</h2>
+          <p>Your code, turned into a city you can explore.</p>
+        </header>
+        <section aria-live="polite" style={{ '--tint': section.color } as CSSProperties}>
+          <h3>{section.title} <small>{step + 1} of {SECTIONS.length}</small></h3>
+          <ul>
+            {section.rows.map(([icon, name, text]) => (
+              <li key={name}>
+                <span aria-hidden="true">{icon}</span>
+                <b>{name}</b>
+                <p>{text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <div className="dots">
+          {SECTIONS.map((s, i) => (
+            <button key={s.title} aria-label={`Step ${i + 1}: ${s.title}`} aria-current={i === step ? 'step' : undefined} style={{ '--tint': s.color } as CSSProperties} onClick={() => setStep(i)} />
+          ))}
+        </div>
         <form method="dialog">
-          <button>Got it</button>
+          <div className="row">
+            <button type="button" className="quiet" disabled={step === 0} onClick={() => setStep(step - 1)}>Back</button>
+            <button type="button" autoFocus onClick={() => (last ? dialog.current!.close() : setStep(step + 1))}>{last ? 'Got it, show me' : 'Next'}</button>
+          </div>
+          {!last && <button className="link">Skip the guide</button>}
         </form>
       </dialog>
     </>

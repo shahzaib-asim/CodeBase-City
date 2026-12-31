@@ -5,7 +5,12 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { FLY_SECONDS, onTwos, POP_SECONDS, popScale, reducedMotion, RISE_SECONDS, riseScale } from './anim.ts';
 import Effects from './Effects.tsx';
+import Extras from './Extras.tsx';
+import Lively from './Lively.tsx';
+import { HEADING_FONT, useFontReady } from './useFont.ts';
+import { live } from './live.ts';
 import Roads, { type Road } from './Roads.tsx';
+import Sky from './Sky.tsx';
 import Surroundings from './Surroundings.tsx';
 import type { Building, District, layoutCity } from './layout.ts';
 
@@ -29,27 +34,42 @@ function windowTexture() {
 }
 
 /** Repeats the window row once per unit of height, so tall buildings are not stretched. */
-function tileByHeight(shader: { vertexShader: string }) {
-  shader.vertexShader = shader.vertexShader.replace(
+function tileByHeight(shader: { vertexShader: string; fragmentShader: string; uniforms: Record<string, THREE.IUniform> }) {
+  shader.vertexShader = 'varying float vSeed;\n' + shader.vertexShader.replace(
     '#include <uv_vertex>',
-    '#include <uv_vertex>\nvMapUv.y *= max(1.0, floor(length(instanceMatrix[1].xyz)));',
+    '#include <uv_vertex>\nvMapUv.y *= max(1.0, floor(length(instanceMatrix[1].xyz)));\nvSeed = instanceMatrix[3].x * 12.9 + instanceMatrix[3].z * 78.2;',
+  );
+  // In the lively style each window switches on and off in its own time.
+  shader.uniforms.liveTime = live.time;
+  shader.uniforms.liveOn = live.on;
+  shader.fragmentShader = 'uniform float liveTime; uniform float liveOn; varying float vSeed;\n' + shader.fragmentShader.replace(
+    '#include <map_fragment>',
+    `#include <map_fragment>
+    vec2 pane = fract(vMapUv);
+    float glass = step(0.28, pane.y) * step(pane.y, 0.72) * (step(0.156, pane.x) * step(pane.x, 0.422) + step(0.578, pane.x) * step(pane.x, 0.844));
+    float own = fract(sin(vSeed + floor(vMapUv.y) * 41.3 + step(0.5, pane.x) * 7.7) * 4375.5);
+    float lit = step(0.55, fract(sin(own * 91.7 + floor(liveTime * (0.25 + own * 0.5) + own * 9.0)) * 4375.5));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.03, 0.02, 0.1), vec3(1.0, 0.8, 0.25), lit), glass * liveOn);`,
   );
 }
 
 /** A screen-sized text tag drawn in the 3D scene. */
 function Label({ text, position, background = '#fff' }: { text: string; position: [number, number, number]; background?: string }) {
+  const fontReady = useFontReady();
   const { texture, width } = useMemo(() => {
     const canvas = document.createElement('canvas');
     const g = canvas.getContext('2d')!;
-    const font = '600 28px system-ui, sans-serif';
+    const font = `32px ${HEADING_FONT}`;
     g.font = font;
     canvas.width = Math.ceil(g.measureText(text).width) + 28;
     canvas.height = 48;
     g.fillStyle = background;
-    g.fillRect(0, 0, canvas.width, 48);
-    g.lineWidth = 6;
+    g.lineWidth = 3;
     g.strokeStyle = '#0d0820';
-    g.strokeRect(0, 0, canvas.width, 48);
+    g.beginPath();
+    g.roundRect(1.5, 1.5, canvas.width - 3, 45, 14);
+    g.fill();
+    g.stroke();
     g.fillStyle = '#140d2e';
     g.font = font;
     g.textBaseline = 'middle';
@@ -57,7 +77,7 @@ function Label({ text, position, background = '#fff' }: { text: string; position
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace;
     return { texture, width: canvas.width };
-  }, [text, background]);
+  }, [text, background, fontReady]);
   useEffect(() => () => texture.dispose(), [texture]);
   const height = useThree((s) => s.size.height);
   const fov = useThree((s) => (s.camera as THREE.PerspectiveCamera).fov);
@@ -85,6 +105,9 @@ interface Props {
   showRoads: boolean;
   /** Stops visited so far, or null when no tour is running. */
   route: Building[] | null;
+  lively: boolean;
+  /** Written on the blimp. */
+  name: string;
 }
 
 function Buildings({ city, selected, onSelect }: Props) {
@@ -293,8 +316,8 @@ export default function City(props: Props) {
   return (
     <Canvas flat frameloop="demand" camera={{ fov: 45, far: far * 10 }}>
       <color attach="background" args={['#1a0f3d']} />
-      <hemisphereLight args={['#8fe9ff', '#3a1050', 1.6]} />
-      <directionalLight position={[10, 20, 8]} intensity={1.6} color="#ffd0e4" />
+      <hemisphereLight args={['#f0f6ff', '#4a3a70', 1.7]} />
+      <directionalLight position={[10, 20, 8]} intensity={1.5} color="#fff4f8" />
       {districts.map((d, i) => (
         <mesh key={i} position={[d.x, -0.2 + d.depth * 0.12, d.z]}>
           <boxGeometry args={[d.w, 0.3, d.d]} />
@@ -304,6 +327,13 @@ export default function City(props: Props) {
       {districts.filter((d) => d.depth === 1).slice(0, 20).map((d, i) => (
         <Label key={d.name + i} text={d.name} position={[d.x, 0.9, d.z + d.d / 2]} background="#ffd23f" />
       ))}
+      <Sky />
+      {props.lively && !reducedMotion() && (
+        <>
+          <Lively roads={props.roads} selected={props.selected} />
+          <Extras width={districts[0].w} depth={districts[0].d} name={props.name} selected={props.selected} />
+        </>
+      )}
       <Surroundings width={districts[0].w} depth={districts[0].d} />
       <Trees districts={districts} />
       <Buildings {...props} />

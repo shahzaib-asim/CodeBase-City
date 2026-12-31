@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import type { Repo } from '../shared/types.ts';
 import AiPanel from './AiPanel.tsx';
 import AllowAi from './AllowAi.tsx';
@@ -8,6 +8,9 @@ import City from './City.tsx';
 import FileDetails from './FileDetails.tsx';
 import FileTree from './FileTree.tsx';
 import type { Road } from './Roads.tsx';
+import Resizer, { usePanelWidth } from './Resizer.tsx';
+import Settings from './Settings.tsx';
+import Skyline from './Skyline.tsx';
 import { shareSearch } from './share.ts';
 import TourCaption, { type Tour } from './TourCaption.tsx';
 import { layoutCity, LEGEND, type Building } from './layout.ts';
@@ -30,6 +33,9 @@ export default function App() {
     return repo.imports.map(([from, to]) => [byPath.get(repo.files[from].path)!, byPath.get(repo.files[to].path)!]);
   }, [repo, city]);
   const [showRoads, setShowRoads] = useState(false);
+  const [panelWidth, setPanelWidth] = usePanelWidth();
+  const [lively, setLively] = useState(() => localStorage.getItem('codebase-city:lively') === '1');
+  useEffect(() => localStorage.setItem('codebase-city:lively', lively ? '1' : '0'), [lively]);
   const [tab, setTab] = useState<'files' | 'ai'>('files');
   const [tour, setTour] = useState<Tour | null>(null);
   const [step, setStep] = useState(0);
@@ -146,25 +152,31 @@ export default function App() {
   if (!repo || !city) {
     return (
       <main className="landing">
-        <h1>Codebase City</h1>
-        <p>Walk through a public GitHub project, or a folder on your PC.</p>
-        <form onSubmit={submit}>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="github.com/owner/repo" aria-label="GitHub repository link" required />
-          <button disabled={busy}>{busy ? 'Building…' : 'Build my city'}</button>
-        </form>
-        <button className="folder-button" disabled={busy} onClick={openFolder}>Open a folder from your PC</button>
-        <p className="hint">Your browser reads it here. Nothing is sent unless you turn on AI. If the browser says “upload”, the files still stay on your PC.</p>
-        <button className="link" disabled={busy} onClick={() => load(SAMPLE)}>or explore a sample city</button>
-        <p role="alert" className="error">{error}</p>
+        <Skyline />
+        <div className="hero">
+          <h1>Codebase City</h1>
+          <p className="tagline">Turn your code into a city you can explore.</p>
+          <div className="card">
+            <form onSubmit={submit}>
+              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="github.com/owner/repo" aria-label="GitHub repository link" required />
+              <button disabled={busy}>{busy ? 'Building…' : 'Build my city'}</button>
+            </form>
+            <p className="or">or</p>
+            <button className="folder-button" disabled={busy} onClick={openFolder}>Open a folder from your PC</button>
+            <p className="hint">Your browser reads it here. Nothing is sent unless you turn on AI. If the browser says “upload”, the files still stay on your PC.</p>
+            <p role="alert" className="error">{error}</p>
+          </div>
+          <button className="sample" disabled={busy} onClick={() => load(SAMPLE)}>Explore a sample city →</button>
+        </div>
       </main>
     );
   }
 
   const matches = city.buildings.filter((b) => b.path.toLowerCase().includes(search.toLowerCase()));
   return (
-    <main className="explore">
+    <main className="explore" style={{ '--panel': `${panelWidth}px` } as CSSProperties}>
       <div className="stage">
-        <City city={city} selected={selected} onSelect={setSelected} roads={roads} showRoads={showRoads} route={tour ? route.slice(0, step) : null} />
+        <City city={city} selected={selected} onSelect={setSelected} roads={roads} showRoads={showRoads} route={tour ? route.slice(0, step) : null} lively={lively} name={repo.name} />
       </div>
       <aside className="panel files">
         <header>
@@ -226,6 +238,8 @@ export default function App() {
           )}
         </div>
       </aside>
+      <Resizer width={panelWidth} onResize={setPanelWidth} />
+      <Settings lively={lively} onChange={setLively} />
       {tour && <TourCaption tour={tour} step={step} onStep={goTo} onClose={() => setTour(null)} />}
       {selected && !tour && <FileDetails key={selected.path} repo={repo} local={local} allowed={allowed} onAllow={allow} file={selected} all={city.buildings} summary={summaries[selected.path]} roads={roads} onSelect={setSelected} onClose={() => setSelected(null)} />}
       <ul className="panel legend">

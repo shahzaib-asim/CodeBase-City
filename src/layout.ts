@@ -8,12 +8,12 @@ const PAD = 0.7;
 const STREET = 0.5;
 
 const COLORS: [RegExp, string, string][] = [
-  [/\.(tsx|jsx|vue|svelte)$/i, '#a897ff', 'Components'],
-  [/\.(ts|js|mjs|cjs)$/i, '#5ccfe6', 'JavaScript / TypeScript'],
-  [/\.(py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh)$/i, '#ff8fab', 'Other code'],
-  [/\.(html|css|scss)$/i, '#ffbe5c', 'Markup and styles'],
-  [/\.sql$/i, '#7ddc93', 'Database'],
-  [/./, '#e4def5', 'Docs and config'],
+  [/\.(tsx|jsx|vue|svelte)$/i, '#a64dff', 'Components'],
+  [/\.(ts|js|mjs|cjs)$/i, '#00d9ff', 'JavaScript / TypeScript'],
+  [/\.(py|rb|go|rs|java|kt|swift|c|h|cc|cpp|hpp|cs|php|sh)$/i, '#ff2e63', 'Other code'],
+  [/\.(html|css|scss)$/i, '#ff8a00', 'Markup and styles'],
+  [/\.sql$/i, '#2ee65c', 'Database'],
+  [/./, '#f4f4f4', 'Docs and config'],
 ];
 export const LEGEND = COLORS.map(([, color, label]) => ({ color, label }));
 const match = (path: string) => COLORS.find(([test]) => test.test(path))!;
